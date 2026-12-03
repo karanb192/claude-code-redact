@@ -10,7 +10,7 @@
     {
       "name": "redact",
       "source": "./plugins/redact",
-      "description": "Redacts secrets and PII from every row Claude Code stores: prompts, file reads, shell output, MCP results, attachments. Placeholders are restored only inside Edit and Write arguments, so file edits still work. Reach L0: no network, no processes, no files.",
+      "description": "Redacts secrets and PII from every row Claude Code stores: prompts, file reads, shell output, MCP results, attachments. Placeholders are restored only inside Edit and Write arguments, so file edits still work. No network and no model call; an optional gitleaks detector runs the local binary.",
       "category": "security",
       "tags": ["mods", "security", "secrets", "pii", "redaction", "dlp"]
     }

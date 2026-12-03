@@ -1,11 +1,11 @@
 # Detection rules
 
-Every rule lives in `hooks/rules.ts`. Secret rules always run. PII rules run only when PII redaction is on. Any rule can be switched off by its id.
+Every built-in rule lives in `hooks/rules.ts`; the optional gitleaks rules are listed at the end. Secret rules always run. PII rules run only when PII redaction is on. Any rule can be switched off by its id.
 
 How a scan settles conflicts:
 
 - A hit covers only the value (the capture group), not the key name or quotes around it.
-- When two hits start at the same place, the longest wins, then the rule listed first below. A hit that starts inside an earlier one and runs past its end widens it, so no tail of either match stays visible.
+- When two hits start at the same place, the longest wins, then the rule listed first below. A hit that starts inside an earlier one and runs past its end widens it, so no tail of either match stays visible. Hits from gitleaks rank after every built-in rule.
 - Text inside an existing `[REDACTED:LABEL#hex]` placeholder is never matched again.
 - A secret wrapped in base64 is reported once, over the whole base64 run, with the label of the rule that found it inside (see below).
 - Every quantifier is bounded, and so is the base64 decode pass, so a 2 MB blob of random base64 or of near-miss keys scans in well under a second.
@@ -63,3 +63,29 @@ After the rules above, `scan()` makes one decode pass. It takes up to 200 runs o
 | `be-rrn` | `BE_RRN` | pii | Belgian national register number (rijksregisternummer) or BIS number, plain or grouped as `YY.MM.DD-SSS.CC`: month 00 to 12 (plus 20 or 40 for BIS), day 00 to 31, serial 001 to 998, and check digits 97 minus the first nine digits mod 97, with a 2 in front for births from 2000 | `71.03.14-215.04` | [Rijksregisternummer](https://nl.wikipedia.org/wiki/Rijksregisternummer) |
 | `nl-bsn` | `NL_BSN` | pii | Dutch citizen service number after its name (`bsn`, `burgerservicenummer`, `sofinummer`), nine digits plain or grouped `1234.56.789`, checked with the eleven test; the published test numbers 111222333 and 123456782 are skipped. A bare nine-digit number is never matched: one in eleven passes the test | `BSN: 367418253` | [Burgerservicenummer](https://nl.wikipedia.org/wiki/Burgerservicenummer) |
 | `phone` | `PHONE` | pii | E.164 numbers and common formatted forms with 10 to 15 digits; skips timestamps, dates, IP addresses and digits inside longer runs | `+919876543210` | [ITU E.164](https://www.itu.int/rec/T-REC-E.164) |
+
+## gitleaks rules (optional)
+
+With the `gitleaks` option on, the local gitleaks binary scans every prompt and stored row as well, with the gitleaks default rules plus the rules in `gitleaks/redact.toml` below (or the file `gitleaksRules` names instead). A gitleaks hit has the id `gitleaks:<rule id>` (`gitleaks:<rule id>-line` when its value is not on the reported lines and the lines are hidden whole) and a label made from the rule id, for example `[REDACTED:GITHUB_PAT#...]`. `off` takes `gitleaks:<rule id>` to skip one rule, or `gitleaks` to skip them all.
+
+What the free-form rules report is filtered in `hooks/gitleaks.ts`. Rules that find a value by its key name (`kv-secret`, and the gitleaks default `generic-api-key`) keep it only when a secret word ends a word of the key name (`db_password`, `JOB_SECRET_VALUE`, `xtoken`; not `passenger_backend`, `tokenizer`, `secrets`, `TRUSTED_KEYS`) and the value does not read as code: type annotations (`string`, `number[]`), calls, member chains (`this.password`), references and placeholders (`${PASS}`, `$(cat f)`, `<token>`, `changeme`). Rules that find a value by its context (every other rule below, and the gitleaks defaults `curl-auth-user` and `curl-auth-header`) drop only references, placeholders and type names, because a password after `-p` may well look like `ab1.c2`.
+
+| id | label | what it catches | example that matches |
+| --- | --- | --- | --- |
+| `credential-url` | `CREDENTIAL_URL` | The password in the userinfo of a URL of any scheme | `amqp://app:FAKEpw0123@mq.example.test` |
+| `token-url-userinfo` | `TOKEN_URL_USERINFO` | A token of 16 or more characters as the whole userinfo, as notification URLs carry it | `slack://FAKEtoken0123456789@general` |
+| `password-hash` | `PASSWORD_HASH` | bcrypt (`$2a$`, `$2b$`, `$2y$`), sha256-crypt and sha512-crypt (`$5$`, `$6$`), argon2 and apr1 hashes, as in htpasswd files and basic auth configs | `admin:$2y$05$` plus 53 hash characters |
+| `kv-secret` | `KV_SECRET` | A secret-named key (password, passwd, passphrase, pwd, secret, token, salt, api key, app/master/encryption/signing/private/secret/access key, dsn, credentials) at the start of a config line, after an optional line number, `export` or YAML list dash, with any value of 3 or more characters; a value under 4 characters hides its whole line | `DB_PASSWORD=Sunrise01` |
+| `jvm-property-secret` | `JVM_PROPERTY_SECRET` | A secret-named `-D` system property on a command line | `-Dpublish.pwd=FAKEpw0123` |
+| `authorization-raw` | `AUTHORIZATION_RAW` | An `Authorization` or `Proxy-Authorization` header whose whole value is one token, with no scheme (`Bearer`, `Basic` and `Token` values are the built-in `auth-header`) | `authorization: FAKEtoken0123` |
+| `session-cookie` | `SESSION_COOKIE` | The value of a cookie named with sess, session, sid, token, auth, remember or jwt, in a `Cookie` or `Set-Cookie` header or after curl `-b`/`--cookie`, 16 characters or more | `Cookie: PHPSESSID=0123456789abcdef0123` |
+| `base64-decode-inline` | `BASE64_DECODE_INLINE` | A base64 value piped from `echo` or `printf` into `base64 -d`, as a shell decodes a stored `user:pass` | `echo ZGVwbG95OkZBS0U= \| base64 -d` |
+| `uptime-kuma-push` | `UPTIME_KUMA_PUSH` | The token of an Uptime Kuma push URL, `/api/push/<token>` | `https://uptime.example.test/api/push/FAKEtok01` |
+| `xml-secret-element` | `XML_SECRET_ELEMENT` | The text of a `<password>`, `<passwd>`, `<secret>`, `<token>`, `<apiKey>`, `<clientSecret>` or `<privateKey>` element, with or without a namespace prefix | `<password>FAKEpw0123</password>` |
+| `db-cli-password` | `DB_CLI_PASSWORD` | Password flags of database clients, case-sensitive: MySQL and MariaDB tools `-p<pw>` glued (`-p name` prompts) and `--password=`; SQL Server `sqlcmd`, `bcp`, `osql`, `isql` `-P`; Redis and KeyDB `-a`, `--pass`; MongoDB tools, `cqlsh`, `cypher-shell`, ClickHouse, InfluxDB, Firebird `isql-fb`, Netezza, Vertica `-p`, `--password`; H2 tools, Flyway, Liquibase `-password` | `sqlcmd -S db -U sa -P FAKEpw0123` |
+| `db-cli-userpass` | `DB_CLI_USERPASS` | Oracle tools (`sqlplus`, SQLcl, `expdp`, `impdp`, `exp`, `imp`, `rman`, `sqlldr`, `dgmgrl`, `conn`) with `user/password@connect` | `sqlplus -s scott/FAKEpw0123@//db:1521/PDB1` |
+| `db-cli-using` | `DB_CLI_USING` | DB2 `connect to <db> user <user> using <password>` | `db2 connect to SAMPLE user db2inst1 using FAKEpw0123` |
+| `db-env-password` | `DB_ENV_PASSWORD` | Password variables database clients read, anywhere on a line: `MYSQL_PWD`, `PGPASSWORD`, `SQLCMDPASSWORD`, `REDISCLI_AUTH`, `ISC_PASSWORD`, `NZ_PASSWORD`, `DB2PASSWORD`, `CQLSH_PASSWORD` | `sudo -u postgres PGPASSWORD=FAKEpw0123 pg_dump app` |
+| `db-conn-string-password` | `DB_CONN_STRING_PASSWORD` | `password=` or `pwd=` in a JDBC URL (`;`, `?`, `&` or `:` before it), an ADO.NET connection string (`Server=...;Password=...;`) or libpq conninfo (`host=... password=...`) | `jdbc:sqlserver://db;user=sa;password=FAKEpw0123` |
+| `db-jdbc-oracle-userpass` | `DB_JDBC_ORACLE_USERPASS` | Oracle thin or OCI JDBC URLs with `user/password@host` | `jdbc:oracle:thin:hr/FAKEpw0123@db:1521:ORCL` |
+| `sqlcipher-key` | `SQLCIPHER_KEY` | The key of a SQLCipher database in `PRAGMA key` or `PRAGMA rekey` (plain SQLite has no passwords) | `PRAGMA key = 'FAKEkey0123';` |

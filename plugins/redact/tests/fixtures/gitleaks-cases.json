@@ -1,0 +1,1281 @@
+{
+ "_comment": "Synthetic cases for the gitleaks rules. Every value is fake. Values to hide are cut by ⟪⟫, which the loader removes, so secret scanners and push protection never see a whole token here.",
+ "marker": "⟪⟫",
+ "cases": [
+  {
+   "id": "cli-mysql-p-1",
+   "class": "cli-mysql-p",
+   "context": "cli-flag",
+   "text": "mysqldump -u root -pz⟪⟫wc --single-transaction appdb > /srv/dumps/appdb.sql",
+   "hide": [
+    "z⟪⟫wc"
+   ],
+   "why": "Password glued to -p, 3 lowercase chars: too short for kv rules and there is no key name"
+  },
+  {
+   "id": "cli-mysql-p-2",
+   "class": "cli-mysql-p",
+   "context": "cli-flag",
+   "text": "mysql -h db.internal.test -u app -pZqCMVTVF⟪⟫kZJ7Frkd appdb -e 'SELECT COUNT(*) FROM items'",
+   "hide": [
+    "ZqCMVTVF⟪⟫kZJ7Frkd"
+   ],
+   "why": "Glued -p with a strong 16-char value; only a mysql-aware rule sees it"
+  },
+  {
+   "id": "cli-mysql-p-3",
+   "class": "cli-mysql-p",
+   "context": "cli-flag",
+   "text": "mysql -uapp -pooog⟪⟫qspro -D appdb < schema.sql",
+   "hide": [
+    "ooog⟪⟫qspro"
+   ],
+   "why": "Both -u and -p glued; lowercase-only value has low entropy"
+  },
+  {
+   "id": "cli-mysql-p-4",
+   "class": "cli-mysql-p",
+   "context": "cli-flag",
+   "text": "ssh storage.internal.test 'mysql -u ops -pjn⟪⟫3e1 -e \"SHOW DATABASES\"'",
+   "hide": [
+    "jn⟪⟫3e1"
+   ],
+   "why": "Glued -p nested inside a quoted remote ssh command"
+  },
+  {
+   "id": "cli-mysql-p-json",
+   "class": "cli-mysql-p",
+   "context": "json",
+   "text": "{\"command\": \"mysql -u app -pZq2⟪⟫.N9 -e 'SHOW TABLES' appdb\", \"description\": \"List tables\"}",
+   "hide": [
+    "Zq2⟪⟫.N9"
+   ],
+   "why": "Glued -p inside a JSON-encoded Bash tool call; value contains a dot"
+  },
+  {
+   "id": "kv-ini-short-3",
+   "class": "kv-line-secret",
+   "context": "ini",
+   "text": "pass = Z⟪⟫qb",
+   "hide": [
+    "Z⟪⟫qb"
+   ],
+   "why": "3-char value: below the 4-char floor of gitleaks kv-secret and the built-in entropy floor"
+  },
+  {
+   "id": "kv-ini-short-4",
+   "class": "kv-secret",
+   "context": "ini",
+   "text": "share_password = Zq⟪⟫eA",
+   "hide": [
+    "Zq⟪⟫eA"
+   ],
+   "why": "4-char letters-only password with spaced ' = ' separator"
+  },
+  {
+   "id": "kv-ini-short-6",
+   "class": "kv-secret",
+   "context": "ini",
+   "text": "password = Zqn⟪⟫eLV",
+   "hide": [
+    "Zqn⟪⟫eLV"
+   ],
+   "why": "Weak 6-char letters-only password, entropy under 3.0 bits per char"
+  },
+  {
+   "id": "kv-ini-short-8",
+   "class": "kv-secret",
+   "context": "ini",
+   "text": "app_pass = ZqUn⟪⟫STXS",
+   "hide": [
+    "ZqUn⟪⟫STXS"
+   ],
+   "why": "Most frequent ini shape: 7-8 letter password, no digits, unquoted"
+  },
+  {
+   "id": "kv-yaml-pass-1",
+   "class": "kv-secret",
+   "context": "yaml",
+   "text": "pass: vwf⟪⟫dvja",
+   "hide": [
+    "vwf⟪⟫dvja"
+   ],
+   "why": "Bare 'pass' key in YAML with a lowercase 7-char value"
+  },
+  {
+   "id": "kv-yaml-pass-2",
+   "class": "kv-secret",
+   "context": "yaml",
+   "text": "  share:\n    user: ops\n    pass: rdl⟪⟫zbiu",
+   "hide": [
+    "rdl⟪⟫zbiu"
+   ],
+   "why": "Same shape nested and indented in an inventory block"
+  },
+  {
+   "id": "http-authorization-raw",
+   "class": "http-authorization",
+   "context": "http-header",
+   "text": "authorization: xnmig⟪⟫pyhmu",
+   "hide": [
+    "xnmig⟪⟫pyhmu"
+   ],
+   "why": "Lowercase header name, no Bearer/Basic/Token scheme: built-in auth-header needs a scheme"
+  },
+  {
+   "id": "http-cookie-encrypted",
+   "class": "http-cookie",
+   "context": "http-header",
+   "text": "Cookie: app_session=eyJpdiI6ImRuaE9jR05uWWxCeVRFdFBkSFZhU0E9PSIsInZhbHVlIjoiWnF2cHVQeGozODdhcVZRRGZrWDZlUGg0NU5YUGR6Y0lGMkYyTnI4b2kwNUVHOG5maktOVXU⟪⟫1VVNnOVdxUHIiLCJtYWMiOiI4YTA4YWM1MzdlMmE3Y2NjNjExOWE2Y2VkMWU5MmI0M2M2ODY2M2JlMzhmYWFkM2U0MjVjNTNhODhkYjQ1ZjRiIiwidGFnIjoiIn0%3D",
+   "hide": [
+    "eyJpdiI6ImRuaE9jR05uWWxCeVRFdFBkSFZhU0E9PSIsInZhbHVlIjoiWnF2cHVQeGozODdhcVZRRGZrWDZlUGg0NU5YUGR6Y0lGMkYyTnI4b2kwNUVHOG5maktOVXU⟪⟫1VVNnOVdxUHIiLCJtYWMiOiI4YTA4YWM1MzdlMmE3Y2NjNjExOWE2Y2VkMWU5MmI0M2M2ODY2M2JlMzhmYWFkM2U0MjVjNTNhODhkYjQ1ZjRiIiwidGFnIjoiIn0%3D"
+   ],
+   "why": "Framework-encrypted session: one base64 JSON blob with %3D padding, not a 3-part JWT"
+  },
+  {
+   "id": "http-cookie-phpsessid",
+   "class": "http-cookie",
+   "context": "http-header",
+   "text": "curl -s -H 'Cookie: PHPSESSID=d430be9c35ee9fa5⟪⟫eddea1b3b1f9320e' https://app.internal.test/admin/",
+   "hide": [
+    "d430be9c35ee9fa5⟪⟫eddea1b3b1f9320e"
+   ],
+   "why": "Session id cookie: name is not secret-like, value is plain 32 hex"
+  },
+  {
+   "id": "http-set-cookie-sid",
+   "class": "http-cookie",
+   "context": "http-header",
+   "text": "Set-Cookie: sid=rt3pqcag19bmyn2syrs4⟪⟫vy.mgzlwu6by9yac7wtct; Path=/; HttpOnly; Secure",
+   "hide": [
+    "rt3pqcag19bmyn2syrs4⟪⟫vy.mgzlwu6by9yac7wtct"
+   ],
+   "why": "Set-Cookie response header with a dotted session value"
+  },
+  {
+   "id": "base64-userpass-1",
+   "class": "base64-userpass",
+   "context": "other",
+   "text": "echo ZGVwbG95OlpxdU⟪⟫txS1RLTkpKdA== | base64 -d",
+   "hide": [
+    "ZGVwbG95OlpxdU⟪⟫txS1RLTkpKdA=="
+   ],
+   "why": "Plain base64 of user:pass outside an Authorization header; built-in decode pass skips generic rules"
+  },
+  {
+   "id": "base64-userpass-2",
+   "class": "base64-userpass",
+   "context": "other",
+   "text": "printf '%s' 'YXBwOlpx⟪⟫eWlwRw==' | base64 -d",
+   "hide": [
+    "YXBwOlpx⟪⟫eWlwRw=="
+   ],
+   "why": "Short base64 user:pass, letters only, single-quoted"
+  },
+  {
+   "id": "jvm-app-password-glued",
+   "class": "jvm-property-secret",
+   "context": "cli-flag",
+   "text": "java -DAPP_PASSWORD=qjfj⟪⟫bncy -jar service.jar",
+   "hide": [
+    "qjfj⟪⟫bncy"
+   ],
+   "why": "-D glued to an uppercase env-style name; lowercase low-entropy value"
+  },
+  {
+   "id": "jvm-keystore-password",
+   "class": "jvm-property-secret",
+   "context": "cli-flag",
+   "text": "java -Djavax.net.ssl.keyStorePassword=Zq__h⟪⟫EWtNQ -jar worker.jar",
+   "hide": [
+    "Zq__h⟪⟫EWtNQ"
+   ],
+   "why": "camelCase secret name inside a dotted -D property"
+  },
+  {
+   "id": "env-backup-password",
+   "class": "kv-secret",
+   "context": "env",
+   "text": "BACKUP_PASSWORD=ZqMkLCK⟪⟫c4YAtSy backup-tool push / --repo ops@vault.internal.test:store1",
+   "hide": [
+    "ZqMkLCK⟪⟫c4YAtSy"
+   ],
+   "why": "Inline env prefix before a command, followed by an @-laden repository spec"
+  },
+  {
+   "id": "env-db-admin",
+   "class": "kv-secret",
+   "context": "env",
+   "text": "DB_ADMIN_PASSWORD=ZqQMV#⟪⟫ckg!FG",
+   "hide": [
+    "ZqQMV#⟪⟫ckg!FG"
+   ],
+   "why": "Complexity-rule password with # and !; # must not be read as a comment start"
+  },
+  {
+   "id": "compose-db-password",
+   "class": "kv-secret",
+   "context": "yaml",
+   "text": "    environment:\n      DB_PASSWORD: ZqKnGitt8H⟪⟫PyVUxZxNox",
+   "hide": [
+    "ZqKnGitt8H⟪⟫PyVUxZxNox"
+   ],
+   "why": "Compose environment map, uppercase key"
+  },
+  {
+   "id": "compose-postgres-password",
+   "class": "kv-secret",
+   "context": "yaml",
+   "text": "      POSTGRES_PASSWORD: ZqCZsH2UidBg⟪⟫X3MzfqPp2kjc",
+   "hide": [
+    "ZqCZsH2UidBg⟪⟫X3MzfqPp2kjc"
+   ],
+   "why": "Same in a deeper indent"
+  },
+  {
+   "id": "compose-pass",
+   "class": "kv-secret",
+   "context": "yaml",
+   "text": "      PASS: Zq2Qhe⟪⟫XAP9r4",
+   "hide": [
+    "Zq2Qhe⟪⟫XAP9r4"
+   ],
+   "why": "Bare PASS key in YAML"
+  },
+  {
+   "id": "json-service-api-key",
+   "class": "kv-secret",
+   "context": "json",
+   "text": "{\"SERVICE_API_KEY\": \"ZqjeS2DPrWiRaQJa⟪⟫n7dMy8p2SaEVyVqT\"}",
+   "hide": [
+    "ZqjeS2DPrWiRaQJa⟪⟫n7dMy8p2SaEVyVqT"
+   ],
+   "why": "Env-style key used as a JSON property"
+  },
+  {
+   "id": "kvq-mailer-dsn",
+   "class": "kv-quoted-secret",
+   "context": "other",
+   "text": "MAILER_DSN = \"smtp://mailer:ZqSf6MvfZ⟪⟫vY3y5Eiwt@smtp.internal.test:587\"",
+   "hide": [
+    "ZqSf6MvfZ⟪⟫vY3y5Eiwt"
+   ],
+   "why": "Quoted DSN with spaces around =; only the URL password should go"
+  },
+  {
+   "id": "kvq-salt",
+   "class": "kv-quoted-secret",
+   "context": "other",
+   "text": "SALT  = 'ZqzZvnM]YYEzcP<Z~cUwKwAAzo29Z%eJ⟪⟫Y!dGJF7S+Q|k+^5C75B!+E3mk>B?-{Tr'",
+   "hide": [
+    "ZqzZvnM]YYEzcP<Z~cUwKwAAzo29Z%eJ⟪⟫Y!dGJF7S+Q|k+^5C75B!+E3mk>B?-{Tr"
+   ],
+   "why": "64-char salt full of punctuation, including quotes-adjacent chars"
+  },
+  {
+   "id": "kvq-masterkey",
+   "class": "kv-quoted-secret",
+   "context": "other",
+   "text": "MasterKey  = 'Zq3cLoA4+FRmohGyXZv9aE⟪⟫BZiMrs5R84z/yQxCa9b2d='",
+   "hide": [
+    "Zq3cLoA4+FRmohGyXZv9aE⟪⟫BZiMrs5R84z/yQxCa9b2d="
+   ],
+   "why": "'MasterKey' is not in the built-in name list (api key, secret, token, ...)"
+  },
+  {
+   "id": "kvq-report-token",
+   "class": "kv-quoted-secret",
+   "context": "other",
+   "text": "Report-token  = \"ZqoVhYmHMM2J⟪⟫rJkc6RBvcVuc\"",
+   "hide": [
+    "ZqoVhYmHMM2J⟪⟫rJkc6RBvcVuc"
+   ],
+   "why": "Hyphenated key name ending in token"
+  },
+  {
+   "id": "json-xtoken",
+   "class": "kv-quoted-secret",
+   "context": "json",
+   "text": "{\"xtoken\": \"pd1292f4go361dc8074g⟪⟫7o9nokv73462k8r9o3l8\"}",
+   "hide": [
+    "pd1292f4go361dc8074g⟪⟫7o9nokv73462k8r9o3l8"
+   ],
+   "why": "'token' does not start a word in 'xtoken', so the word-start rule skips it"
+  },
+  {
+   "id": "env-job-secret",
+   "class": "kv-secret",
+   "context": "env",
+   "text": "JOB_SECRET_VALUE=ZqMi7GmTmQgBbi⟪⟫UAFXHa3jJtPZ3a",
+   "hide": [
+    "ZqMi7GmTmQgBbi⟪⟫UAFXHa3jJtPZ3a"
+   ],
+   "why": "SECRET in the middle of the name"
+  },
+  {
+   "id": "url-smtp-dsn-env",
+   "class": "credential-url",
+   "context": "url",
+   "text": "MAILER_DSN=smtp://mailer:ZqEtJWFT⟪⟫z2CtsuFx@smtp.internal.test:587?encryption=tls",
+   "hide": [
+    "ZqEtJWFT⟪⟫z2CtsuFx"
+   ],
+   "why": "Unquoted smtp DSN with port and query; shape seen but its url_shape was suppressed"
+  },
+  {
+   "id": "url-mysql-dsn",
+   "class": "credential-url",
+   "context": "url",
+   "text": "DATABASE_URL=mysql://app:ZqjdGc8tHA⟪⟫AymrhGToi8@db.internal.test:3306/appdb?serverVersion=8.0",
+   "hide": [
+    "ZqjdGc8tHA⟪⟫AymrhGToi8"
+   ],
+   "why": "DB URL with port, path and a version query"
+  },
+  {
+   "id": "url-shoutrrr-telegram",
+   "class": "url-shoutrrr-userinfo",
+   "context": "url",
+   "text": "NOTIFY_URL=telegram://3247333109:Zqx72AEQuDSvHj4Sg⟪⟫kKFzMYVhocCdg4boyp@telegram?chats=-1000725000910",
+   "hide": [
+    "Zqx72AEQuDSvHj4Sg⟪⟫kKFzMYVhocCdg4boyp"
+   ],
+   "why": "shoutrrr URL: bot id:secret as userinfo, host is a fixed word"
+  },
+  {
+   "id": "url-token-userinfo",
+   "class": "token-url-userinfo",
+   "context": "url",
+   "text": "slack://Zq7wSP774K9b⟪⟫4MvsEpxRaBKt@alerts",
+   "hide": [
+    "Zq7wSP774K9b⟪⟫4MvsEpxRaBKt"
+   ],
+   "why": "Whole userinfo is the token, no colon"
+  },
+  {
+   "id": "url-uptime-kuma-push",
+   "class": "url-uptime-kuma-push",
+   "context": "url",
+   "text": "curl -fsS \"https://uptime.internal.test/api/push/ZqvjH⟪⟫EpuEi?status=up&msg=OK&ping=\"",
+   "hide": [
+    "ZqvjH⟪⟫EpuEi"
+   ],
+   "why": "Push token as a path segment; query params are not secret"
+  },
+  {
+   "id": "url-query-token",
+   "class": "url-query-token",
+   "context": "url",
+   "text": "https://notify.internal.test/message?token=ZqxFAMo⟪⟫ESvWyA4q",
+   "hide": [
+    "ZqxFAMo⟪⟫ESvWyA4q"
+   ],
+   "why": "Token as a query parameter value"
+  },
+  {
+   "id": "url-slack-webhook",
+   "class": "url-slack-webhook",
+   "context": "url",
+   "text": "https://hooks.slack.com/services/T0ZQNQK8G3Q/B0ZQVKQU92Q/⟪⟫Zqmj9XjdJFCBPgfauEnvMoMB",
+   "hide": [
+    "T0ZQNQK8G3Q/B0ZQVKQU92Q/⟪⟫Zqmj9XjdJFCBPgfauEnvMoMB"
+   ],
+   "why": "Classic incoming webhook path"
+  },
+  {
+   "id": "pem-openssh-json-escaped",
+   "class": "private-key",
+   "context": "pem",
+   "text": "    \"key\": \"-----BEGIN OPENSSH PRIVATE⟪⟫ KEY-----\\nb3BlbnNzaC1rZXktdjEAAAAABG5vbmUAAAAEbm9uZQAAAAAAAAABAAAAMwAAAAtzc2gtZW\\nZqzc2wmjae3w32ii+xaBNsBUdx+ZBXG6RRknyagw4aTN6GYB⟪⟫bFXLCMw9iTUCGwsiJDSsbY\\nZqyt6MzqYPgDeaK6RPfNw3U/n2PMGExjxEhqZGSHxfSgpCaQnye+dZifNwLNgiS3s8/eNf\\nZqWM+uZ6P44tYs4uB9moUVnJ==\\n-----END OPENSSH PRIVATE⟪⟫ KEY-----\"",
+   "hide": [
+    "-----BEGIN OPENSSH PRIVATE⟪⟫ KEY-----\\nb3BlbnNzaC1rZXktdjEAAAAABG5vbmUAAAAEbm9uZQAAAAAAAAABAAAAMwAAAAtzc2gtZW\\nZqzc2wmjae3w32ii+xaBNsBUdx+ZBXG6RRknyagw4aTN6GYB⟪⟫bFXLCMw9iTUCGwsiJDSsbY\\nZqyt6MzqYPgDeaK6RPfNw3U/n2PMGExjxEhqZGSHxfSgpCaQnye+dZifNwLNgiS3s8/eNf\\nZqWM+uZ6P44tYs4uB9moUVnJ==\\n-----END OPENSSH PRIVATE⟪⟫ KEY-----"
+   ],
+   "why": "OPENSSH key inside a JSON string with literal \\n separators"
+  },
+  {
+   "id": "kv-refresh-token-yaml",
+   "class": "kv-line-secret",
+   "context": "yaml",
+   "text": "refresh_token: txl⟪⟫gpcj",
+   "hide": [
+    "txl⟪⟫gpcj"
+   ],
+   "why": "Short lowercase refresh token"
+  },
+  {
+   "id": "kvq-database-password",
+   "class": "kv-quoted-secret",
+   "context": "other",
+   "text": "DATABASE_PASSWORD = \"ZqoUU%JT⟪⟫GZAwBfGn\"",
+   "hide": [
+    "ZqoUU%JT⟪⟫GZAwBfGn"
+   ],
+   "why": "Quoted value with $ and %, which must not be taken as a variable reference"
+  },
+  {
+   "id": "kvq-api-key",
+   "class": "kv-quoted-secret",
+   "context": "other",
+   "text": "API_KEY  = \"Zq6nBDzy8NPk8tGrWipX⟪⟫UDeQ7EiJa9HyxHj2DKgf\"",
+   "hide": [
+    "Zq6nBDzy8NPk8tGrWipX⟪⟫UDeQ7EiJa9HyxHj2DKgf"
+   ],
+   "why": "Double-spaced separator before ="
+  },
+  {
+   "id": "kvq-auth-ini",
+   "class": "kv-quoted-secret",
+   "context": "ini",
+   "text": "auth = \"uyeo-lrx⟪⟫2-grcu-j\"",
+   "hide": [
+    "uyeo-lrx⟪⟫2-grcu-j"
+   ],
+   "why": "Bare 'auth' key with a hyphen-grouped value"
+  },
+  {
+   "id": "env-db-password",
+   "class": "kv-secret",
+   "context": "env",
+   "text": "DB_PASSWORD=ZqP6ar⟪⟫XMDCco",
+   "hide": [
+    "ZqP6ar⟪⟫XMDCco"
+   ],
+   "why": "Plain .env line"
+  },
+  {
+   "id": "env-secret",
+   "class": "kv-secret",
+   "context": "env",
+   "text": "export SECRET=Zqh7PyMD5D2gAU2V⟪⟫QQwSDSKx6fgzqvFg",
+   "hide": [
+    "Zqh7PyMD5D2gAU2V⟪⟫QQwSDSKx6fgzqvFg"
+   ],
+   "why": "Bare SECRET name with export"
+  },
+  {
+   "id": "ini-token",
+   "class": "kv-secret",
+   "context": "ini",
+   "text": "token = Zqde3wpq6hdnx2s2b5f5⟪⟫6bh9nfc2wcin6rttbyjo",
+   "hide": [
+    "Zqde3wpq6hdnx2s2b5f5⟪⟫6bh9nfc2wcin6rttbyjo"
+   ],
+   "why": "Lowercase hex-ish token in an ini file"
+  },
+  {
+   "id": "ini-secret",
+   "class": "kv-secret",
+   "context": "ini",
+   "text": "secret = ZqL9K63TvYqz⟪⟫X63usdnXT6hw",
+   "hide": [
+    "ZqL9K63TvYqz⟪⟫X63usdnXT6hw"
+   ],
+   "why": "Bare 'secret' key"
+  },
+  {
+   "id": "generic-api-key-colon",
+   "class": "generic-api-key",
+   "context": "other",
+   "text": "secret_key: ZquSnwzDfy3D⟪⟫oPqimR7cdz==",
+   "hide": [
+    "ZquSnwzDfy3D⟪⟫oPqimR7cdz=="
+   ],
+   "why": "24-char base64 with == padding after a colon; history key name unknown"
+  },
+  {
+   "id": "xml-password",
+   "class": "xml-secret-element",
+   "context": "xml",
+   "text": "<password>Zq6SwRS⟪⟫w5dHBvg</password>",
+   "hide": [
+    "Zq6SwRS⟪⟫w5dHBvg"
+   ],
+   "why": "XML element value"
+  },
+  {
+   "id": "aws-in-secret-env",
+   "class": "aws-access-token",
+   "context": "other",
+   "text": "SECRET=AKIAZQ2ULJ⟪⟫3JVCJLPHQF",
+   "hide": [
+    "AKIAZQ2ULJ⟪⟫3JVCJLPHQF"
+   ],
+   "why": "Prefix-anchored key under a generic name; both rules hit the same span"
+  },
+  {
+   "id": "prefix-glpat-prose",
+   "class": "gitlab-pat",
+   "context": "prose",
+   "text": "Use the token `glpat-ZqfD-Af⟪⟫oaFknz2ZifhoX` for the runner.",
+   "hide": [
+    "glpat-ZqfD-Af⟪⟫oaFknz2ZifhoX"
+   ],
+   "why": "Prefix token in backticks in prose"
+  },
+  {
+   "id": "prefix-npm-prose",
+   "class": "npm-access-token",
+   "context": "prose",
+   "text": "Set `npm_ZqPx8ihZsyytEtYQ⟪⟫TtAKyqMAjLU92ndJwNf6` in CI.",
+   "hide": [
+    "npm_ZqPx8ihZsyytEtYQ⟪⟫TtAKyqMAjLU92ndJwNf6"
+   ],
+   "why": "Prefix token in backticks"
+  },
+  {
+   "id": "prefix-aiza-prose",
+   "class": "gcp-api-key",
+   "context": "prose",
+   "text": "Maps key: `AIzaZqB8RcHBF5AQmH7⟪⟫potoJQb6gLmQScXiRrnz`",
+   "hide": [
+    "AIzaZqB8RcHBF5AQmH7⟪⟫potoJQb6gLmQScXiRrnz"
+   ],
+   "why": "Google API key in backticks"
+  },
+  {
+   "id": "prefix-twilio-prose",
+   "class": "twilio-api-key",
+   "context": "prose",
+   "text": "The SID is `SKb007008f2c6004d⟪⟫c27aed9d423a0f612`.",
+   "hide": [
+    "SKb007008f2c6004d⟪⟫c27aed9d423a0f612"
+   ],
+   "why": "SK + 32 hex, no Zq possible"
+  },
+  {
+   "id": "neg-compose-varref",
+   "class": null,
+   "context": "yaml",
+   "text": "      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?missing}",
+   "hide": []
+  },
+  {
+   "id": "neg-mysql-pwd-varref",
+   "class": null,
+   "context": "env",
+   "text": "MYSQL_PWD=\"$DB_ROOT_PASSWORD\" mysqldump --all-databases > all.sql",
+   "hide": []
+  },
+  {
+   "id": "neg-mysql-pwd-cmdsub",
+   "class": null,
+   "context": "env",
+   "text": "MYSQL_PWD=\"$(cat /root/.mysql-root)\" mysql -u root",
+   "hide": []
+  },
+  {
+   "id": "neg-ddns-cmdsub",
+   "class": null,
+   "context": "env",
+   "text": "DDNS_TOKEN=\"$(cat /etc/ddns/token)\"",
+   "hide": []
+  },
+  {
+   "id": "neg-curl-user-cmdsub",
+   "class": null,
+   "context": "cli-flag",
+   "text": "curl -u \"deploy:$(cat ~/.config/registry-pass)\" https://git.internal.test/api/v1/user",
+   "hide": []
+  },
+  {
+   "id": "neg-mysql-p-varref",
+   "class": null,
+   "context": "cli-flag",
+   "text": "mysql -u app -p\"$MYSQL_APP_PASSWORD\" appdb",
+   "hide": []
+  },
+  {
+   "id": "neg-mysql-p-prompt",
+   "class": null,
+   "context": "cli-flag",
+   "text": "mysql -u root -p appdb",
+   "hide": []
+  },
+  {
+   "id": "neg-xauthority",
+   "class": null,
+   "context": "env",
+   "text": "XAUTHORITY=\"$HOME/.Xauthority\"",
+   "hide": []
+  },
+  {
+   "id": "neg-php-authors",
+   "class": null,
+   "context": "php-array",
+   "text": "    'authors'    => 'Ada Lovelace, Alan Turing',",
+   "hide": []
+  },
+  {
+   "id": "neg-php-passed-steps",
+   "class": null,
+   "context": "php-array",
+   "text": "    'passed_steps'    => 'a|b|c|d',",
+   "hide": []
+  },
+  {
+   "id": "neg-php-secretary",
+   "class": null,
+   "context": "php-array",
+   "text": "    'secretary'    => 'Room 2.14',",
+   "hide": []
+  },
+  {
+   "id": "neg-php-authorized",
+   "class": null,
+   "context": "php-array",
+   "text": "    'authorized'     => 'yes',",
+   "hide": []
+  },
+  {
+   "id": "neg-php-token-short",
+   "class": null,
+   "context": "php-array",
+   "text": "    'token' => 'csv',",
+   "hide": []
+  },
+  {
+   "id": "neg-passenger-backend",
+   "class": null,
+   "context": "ini",
+   "text": "   passenger backend = tdb:/var/lib/app/passenger.tdb",
+   "hide": []
+  },
+  {
+   "id": "neg-yaml-passenger-backend",
+   "class": null,
+   "context": "yaml",
+   "text": "passenger_backend: 'tdb'",
+   "hide": []
+  },
+  {
+   "id": "neg-ini-tokens-count",
+   "class": null,
+   "context": "ini",
+   "text": "tokens  = 32",
+   "hide": []
+  },
+  {
+   "id": "neg-claims-from-token",
+   "class": null,
+   "context": "ini",
+   "text": "claimsFromToken  = parseClaims(idToken)",
+   "hide": []
+  },
+  {
+   "id": "neg-token-cache",
+   "class": null,
+   "context": "other",
+   "text": "tokenCache  = new Map<string, string>()",
+   "hide": []
+  },
+  {
+   "id": "neg-token-file-path",
+   "class": null,
+   "context": "ini",
+   "text": "token_file = \"/etc/app/agent.token\"",
+   "hide": []
+  },
+  {
+   "id": "neg-sudo-askpass",
+   "class": null,
+   "context": "yaml",
+   "text": "sudo_askpass: /usr/lib/ssh/x11-ssh-askpass",
+   "hide": []
+  },
+  {
+   "id": "neg-tokenizer",
+   "class": null,
+   "context": "yaml",
+   "text": "tokenizer.model: enabled",
+   "hide": []
+  },
+  {
+   "id": "neg-passthrough",
+   "class": null,
+   "context": "yaml",
+   "text": "passthrough: true",
+   "hide": []
+  },
+  {
+   "id": "neg-steps-passed",
+   "class": null,
+   "context": "ini",
+   "text": "stepsPassed  = steps.filter(s => s.done).length",
+   "hide": []
+  },
+  {
+   "id": "neg-authority-url",
+   "class": null,
+   "context": "ini",
+   "text": "AUTHORIZE_URL  = \"https://login.idp.internal.test/{tenant}\"",
+   "hide": []
+  },
+  {
+   "id": "neg-json-author",
+   "class": null,
+   "context": "json",
+   "text": "\"author\": \"Release team\"",
+   "hide": []
+  },
+  {
+   "id": "neg-secret-banner",
+   "class": null,
+   "context": "other",
+   "text": "SECRET_BANNER  = '<b>hidden</b>'",
+   "hide": []
+  },
+  {
+   "id": "neg-secret-page-path",
+   "class": null,
+   "context": "other",
+   "text": "SECRET_PAGE  = '/admin/hidden-settings'",
+   "hide": []
+  },
+  {
+   "id": "neg-auth-key-angle",
+   "class": null,
+   "context": "cli-flag",
+   "text": "vpnctl up --auth-key=<your-auth-key>",
+   "hide": []
+  },
+  {
+   "id": "neg-jvm-ellipsis",
+   "class": null,
+   "context": "cli-flag",
+   "text": "gradle publish -Dpublish.user=ci -Dpublish.pwd=..., -Dpublish.url=https://repo.internal.test",
+   "hide": []
+  },
+  {
+   "id": "neg-jvm-env-expr",
+   "class": null,
+   "context": "cli-flag",
+   "text": "gradle publish -Dpublish.pwd=\\${env(RP)}",
+   "hide": []
+  },
+  {
+   "id": "neg-credential-url-angle",
+   "class": null,
+   "context": "url",
+   "text": "postgres://app:<pass>@db.internal.test:5432/appdb",
+   "hide": []
+  },
+  {
+   "id": "neg-credential-url-masked",
+   "class": null,
+   "context": "url",
+   "text": "smtp://mailer:****@smtp.internal.test:587",
+   "hide": []
+  },
+  {
+   "id": "neg-ssh-fingerprint",
+   "class": null,
+   "context": "prose",
+   "text": "ED25519 key fingerprint is SHA256:w3aBjAKWE8BtKweGKd/ov8g4E+tzDrPPqn5e62M8Wfc.",
+   "hide": []
+  },
+  {
+   "id": "neg-session-uuid",
+   "class": null,
+   "context": "yaml",
+   "text": "originSessionId: 03bb2b34-8098-4ce9-a824-a206b64d5ce5",
+   "hide": []
+  },
+  {
+   "id": "neg-msg-id",
+   "class": null,
+   "context": "json",
+   "text": "{\"msg_id\": \"4eef64a4-401a-4a08-b497-d08b5e7fb117\", \"session\": \"resume\"}",
+   "hide": []
+  },
+  {
+   "id": "neg-git-commit",
+   "class": null,
+   "context": "yaml",
+   "text": "Commit: 449ed4df161c9b2ee47c740e264556829a4fb1ed",
+   "hide": []
+  },
+  {
+   "id": "neg-proxy-pass",
+   "class": null,
+   "context": "other",
+   "text": "    proxy_pass http://127.0.0.1:8080;",
+   "hide": []
+  },
+  {
+   "id": "neg-password-file-flag",
+   "class": null,
+   "context": "cli-flag",
+   "text": "rsync --password-file=/etc/app/sync.secret deploy@storage.internal.test::share /srv/share",
+   "hide": []
+  },
+  {
+   "id": "neg-trusted-keys",
+   "class": null,
+   "context": "env",
+   "text": "TRUSTED_KEYS=5AA132063009DCEAFEF96731B14E6D422FF2ABF7",
+   "hide": []
+  },
+  {
+   "id": "neg-ts-type",
+   "class": null,
+   "context": "other",
+   "text": "  password: string;",
+   "hide": []
+  },
+  {
+   "id": "neg-env-ref-js",
+   "class": null,
+   "context": "other",
+   "text": "const apiKey = process.env.API_KEY;",
+   "hide": []
+  },
+  {
+   "id": "neg-function-call",
+   "class": null,
+   "context": "other",
+   "text": "token = getToken(request)",
+   "hide": []
+  },
+  {
+   "id": "neg-passes-count",
+   "class": null,
+   "context": "env",
+   "text": "PASSES=3",
+   "hide": []
+  },
+  {
+   "id": "neg-compose-secrets-list",
+   "class": null,
+   "context": "yaml",
+   "text": "secrets: [db_root_password]",
+   "hide": []
+  },
+  {
+   "id": "neg-compassion-level",
+   "class": null,
+   "context": "json",
+   "text": "\"compassion_level\": \"3B\"",
+   "hide": []
+  },
+  {
+   "id": "neg-tokenfile-path",
+   "class": null,
+   "context": "yaml",
+   "text": "tokenfile: /etc/ddns/tokenfile",
+   "hide": []
+  },
+  {
+   "id": "db-mysql-glued",
+   "class": "db",
+   "context": "cli-flag",
+   "text": "mysqldump -u root -pZqISRL⟪⟫5mUyUx --single-transaction appdb > appdb.sql",
+   "hide": [
+    "ZqISRL⟪⟫5mUyUx"
+   ],
+   "why": "mysql glued"
+  },
+  {
+   "id": "db-mysql-quoted-glued",
+   "class": "db",
+   "context": "cli-flag",
+   "text": "mysql -u app -p'ZqNRmD⟪⟫YE1fDG' appdb",
+   "hide": [
+    "ZqNRmD⟪⟫YE1fDG"
+   ],
+   "why": "mysql quoted glued"
+  },
+  {
+   "id": "db-mariadb--password",
+   "class": "db",
+   "context": "cli-flag",
+   "text": "mariadb-dump --user=app --password=ZqSg2U⟪⟫rA7xPL appdb",
+   "hide": [
+    "ZqSg2U⟪⟫rA7xPL"
+   ],
+   "why": "mariadb --password="
+  },
+  {
+   "id": "db-mysql-in-ssh",
+   "class": "db",
+   "context": "cli-flag",
+   "text": "ssh storage 'mysql -u ops -pZqZxHH⟪⟫MdgxkO -e \"SHOW DATABASES\"'",
+   "hide": [
+    "ZqZxHH⟪⟫MdgxkO"
+   ],
+   "why": "mysql in ssh"
+  },
+  {
+   "id": "db-sqlcmd-p-space",
+   "class": "db",
+   "context": "cli-flag",
+   "text": "sqlcmd -S db.internal.test -U sa -P Zq0YDv⟪⟫UKmHtJ -Q 'SELECT 1'",
+   "hide": [
+    "Zq0YDv⟪⟫UKmHtJ"
+   ],
+   "why": "sqlcmd -P space"
+  },
+  {
+   "id": "db-sqlcmd-p-quoted",
+   "class": "db",
+   "context": "cli-flag",
+   "text": "sqlcmd -S . -U sa -P 'Zq2lkh⟪⟫k3aFu6' -d master",
+   "hide": [
+    "Zq2lkh⟪⟫k3aFu6"
+   ],
+   "why": "sqlcmd -P quoted"
+  },
+  {
+   "id": "db-bcp-p",
+   "class": "db",
+   "context": "cli-flag",
+   "text": "bcp dbo.items out items.dat -S db -U loader -P ZqNLEd⟪⟫2p60GR -c",
+   "hide": [
+    "ZqNLEd⟪⟫2p60GR"
+   ],
+   "why": "bcp -P"
+  },
+  {
+   "id": "db-redis-a",
+   "class": "db",
+   "context": "cli-flag",
+   "text": "redis-cli -h cache.internal.test -a Zq2cE1⟪⟫ptJxfC PING",
+   "hide": [
+    "Zq2cE1⟪⟫ptJxfC"
+   ],
+   "why": "redis -a"
+  },
+  {
+   "id": "db-redis--pass",
+   "class": "db",
+   "context": "cli-flag",
+   "text": "redis-cli --pass ZqLIBq⟪⟫0nOeuw INFO",
+   "hide": [
+    "ZqLIBq⟪⟫0nOeuw"
+   ],
+   "why": "redis --pass"
+  },
+  {
+   "id": "db-mongosh-p",
+   "class": "db",
+   "context": "cli-flag",
+   "text": "mongosh --host db -u admin -p ZqBTTI⟪⟫jBTvE5 --authenticationDatabase admin",
+   "hide": [
+    "ZqBTTI⟪⟫jBTvE5"
+   ],
+   "why": "mongosh -p"
+  },
+  {
+   "id": "db-cqlsh-p",
+   "class": "db",
+   "context": "cli-flag",
+   "text": "cqlsh cass.internal.test -u cassandra -p ZqIn9u⟪⟫ME7V6J",
+   "hide": [
+    "ZqIn9u⟪⟫ME7V6J"
+   ],
+   "why": "cqlsh -p"
+  },
+  {
+   "id": "db-clickhouse--password",
+   "class": "db",
+   "context": "cli-flag",
+   "text": "clickhouse-client --host ch --user default --password Zq8kbT⟪⟫MebTWU",
+   "hide": [
+    "Zq8kbT⟪⟫MebTWU"
+   ],
+   "why": "clickhouse --password"
+  },
+  {
+   "id": "db-h2-shell-password",
+   "class": "db",
+   "context": "cli-flag",
+   "text": "java -cp h2.jar org.h2.tools.Shell -url jdbc:h2:./data/app -user sa -password ZqZ6H7⟪⟫WhIe15",
+   "hide": [
+    "ZqZ6H7⟪⟫WhIe15"
+   ],
+   "why": "h2 shell -password"
+  },
+  {
+   "id": "db-flyway-password",
+   "class": "db",
+   "context": "cli-flag",
+   "text": "flyway -url=jdbc:postgresql://db/app -user=app -password=Zq4859⟪⟫4rFBSb migrate",
+   "hide": [
+    "Zq4859⟪⟫4rFBSb"
+   ],
+   "why": "flyway -password="
+  },
+  {
+   "id": "db-sqlplus-user-pass",
+   "class": "db",
+   "context": "cli-flag",
+   "text": "sqlplus -s scott/Zq0BhD⟪⟫Ls3Sai@//db.internal.test:1521/ORCLPDB1",
+   "hide": [
+    "Zq0BhD⟪⟫Ls3Sai"
+   ],
+   "why": "sqlplus user/pass@"
+  },
+  {
+   "id": "db-expdp",
+   "class": "db",
+   "context": "cli-flag",
+   "text": "expdp system/ZqQZTb⟪⟫Gr2ihS@ORCL schemas=HR directory=DUMP",
+   "hide": [
+    "ZqQZTb⟪⟫Gr2ihS"
+   ],
+   "why": "expdp"
+  },
+  {
+   "id": "db-db2-using",
+   "class": "db",
+   "context": "cli-flag",
+   "text": "db2 connect to SAMPLE user db2inst1 using ZqzF76⟪⟫DjKIXl",
+   "hide": [
+    "ZqzF76⟪⟫DjKIXl"
+   ],
+   "why": "db2 using"
+  },
+  {
+   "id": "db-pgpassword-inline",
+   "class": "db",
+   "context": "cli-flag",
+   "text": "sudo -u postgres PGPASSWORD=ZqmmQ4⟪⟫eAb8Bc pg_dump -h db app > app.sql",
+   "hide": [
+    "ZqmmQ4⟪⟫eAb8Bc"
+   ],
+   "why": "PGPASSWORD inline"
+  },
+  {
+   "id": "db-mysql_pwd",
+   "class": "db",
+   "context": "cli-flag",
+   "text": "MYSQL_PWD=\"ZqwJI8⟪⟫IXwdvV\" mysqldump --all-databases",
+   "hide": [
+    "ZqwJI8⟪⟫IXwdvV"
+   ],
+   "why": "MYSQL_PWD"
+  },
+  {
+   "id": "db-jdbc-sqlserver",
+   "class": "db",
+   "context": "cli-flag",
+   "text": "jdbc:sqlserver://db:1433;databaseName=app;user=sa;password=Zql7Zc⟪⟫4n53nO;encrypt=true",
+   "hide": [
+    "Zql7Zc⟪⟫4n53nO"
+   ],
+   "why": "jdbc sqlserver"
+  },
+  {
+   "id": "db-jdbc-mysql-query",
+   "class": "db",
+   "context": "cli-flag",
+   "text": "jdbc:mysql://db:3306/app?user=app&password=ZqqQPk⟪⟫LgZ4B5&useSSL=false",
+   "hide": [
+    "ZqqQPk⟪⟫LgZ4B5"
+   ],
+   "why": "jdbc mysql query"
+  },
+  {
+   "id": "db-ado-net",
+   "class": "db",
+   "context": "cli-flag",
+   "text": "\"ConnectionStrings\": {\"Default\": \"Server=db;Database=app;User Id=app;Password=ZqOkv7⟪⟫C6hEWg;\"}",
+   "hide": [
+    "ZqOkv7⟪⟫C6hEWg"
+   ],
+   "why": "ado.net"
+  },
+  {
+   "id": "db-libpq-conninfo",
+   "class": "db",
+   "context": "cli-flag",
+   "text": "psql \"host=db port=5432 dbname=app user=app password=Zql3bF⟪⟫7ihK0a\"",
+   "hide": [
+    "Zql3bF⟪⟫7ihK0a"
+   ],
+   "why": "libpq conninfo"
+  },
+  {
+   "id": "db-jdbc-oracle-thin",
+   "class": "db",
+   "context": "cli-flag",
+   "text": "jdbc:oracle:thin:hr/Zq783R⟪⟫GCKjgU@db.internal.test:1521:ORCL",
+   "hide": [
+    "Zq783R⟪⟫GCKjgU"
+   ],
+   "why": "jdbc oracle thin"
+  },
+  {
+   "id": "db-sqlcipher",
+   "class": "db",
+   "context": "cli-flag",
+   "text": "sqlcipher app.db \"PRAGMA key = 'Zq6wVl⟪⟫AXAfHn';\"",
+   "hide": [
+    "Zq6wVl⟪⟫AXAfHn"
+   ],
+   "why": "sqlcipher"
+  },
+  {
+   "id": "neg-db-1",
+   "class": null,
+   "context": "cli-flag",
+   "text": "mysql -u root -p appdb",
+   "hide": []
+  },
+  {
+   "id": "neg-db-2",
+   "class": null,
+   "context": "cli-flag",
+   "text": "mysql -u app -P 3306 -h db appdb",
+   "hide": []
+  },
+  {
+   "id": "neg-db-3",
+   "class": null,
+   "context": "cli-flag",
+   "text": "mysql -h db -P3306 -u app -p appdb",
+   "hide": []
+  },
+  {
+   "id": "neg-db-4",
+   "class": null,
+   "context": "cli-flag",
+   "text": "mysql -u app -p\"$MYSQL_APP_PASSWORD\" appdb",
+   "hide": []
+  },
+  {
+   "id": "neg-db-5",
+   "class": null,
+   "context": "cli-flag",
+   "text": "mysqldump --protocol=tcp --port=3306 appdb",
+   "hide": []
+  },
+  {
+   "id": "neg-db-6",
+   "class": null,
+   "context": "cli-flag",
+   "text": "sqlcmd -S db -E -Q 'SELECT 1'",
+   "hide": []
+  },
+  {
+   "id": "neg-db-7",
+   "class": null,
+   "context": "cli-flag",
+   "text": "redis-cli -h cache PING",
+   "hide": []
+  },
+  {
+   "id": "neg-db-8",
+   "class": null,
+   "context": "cli-flag",
+   "text": "psql -h db -U app -W app",
+   "hide": []
+  },
+  {
+   "id": "neg-db-9",
+   "class": null,
+   "context": "cli-flag",
+   "text": "sqlplus / as sysdba",
+   "hide": []
+  },
+  {
+   "id": "neg-db-10",
+   "class": null,
+   "context": "cli-flag",
+   "text": "sqlplus -s /nolog",
+   "hide": []
+  },
+  {
+   "id": "neg-db-11",
+   "class": null,
+   "context": "cli-flag",
+   "text": "db2 connect to SAMPLE",
+   "hide": []
+  },
+  {
+   "id": "neg-db-12",
+   "class": null,
+   "context": "cli-flag",
+   "text": "PGPASSWORD=$(cat /root/.pgpass-app) psql app",
+   "hide": []
+  },
+  {
+   "id": "neg-db-13",
+   "class": null,
+   "context": "cli-flag",
+   "text": "jdbc:postgresql://db:5432/app",
+   "hide": []
+  },
+  {
+   "id": "neg-db-14",
+   "class": null,
+   "context": "cli-flag",
+   "text": "jdbc:sqlserver://db;integratedSecurity=true",
+   "hide": []
+  },
+  {
+   "id": "neg-db-15",
+   "class": null,
+   "context": "cli-flag",
+   "text": "Server=db;Database=app;Trusted_Connection=True;",
+   "hide": []
+  },
+  {
+   "id": "neg-db-16",
+   "class": null,
+   "context": "cli-flag",
+   "text": "echo 'pragma foreign_keys = on' | sqlite3 app.db",
+   "hide": []
+  },
+  {
+   "id": "neg-db-17",
+   "class": null,
+   "context": "cli-flag",
+   "text": "ls -p /tmp",
+   "hide": []
+  },
+  {
+   "id": "neg-db-18",
+   "class": null,
+   "context": "cli-flag",
+   "text": "grep -P 'a+' file",
+   "hide": []
+  },
+  {
+   "id": "bang-stdout-kv",
+   "class": "kv-secret",
+   "context": "shell-output",
+   "text": "<bash-stdout>pass: Zqzj⟪⟫91ks</bash-stdout><bash-stderr></bash-stderr>",
+   "hide": [
+    "Zqzj⟪⟫91ks"
+   ],
+   "why": "Output of a ! command: wrapped in <bash-stdout> with no newline before the closing tag"
+  },
+  {
+   "id": "bang-stdout-kv-multiline",
+   "class": "kv-secret",
+   "context": "shell-output",
+   "text": "<bash-stdout>user: app\ndb_password = Zqiy⟪⟫pvr7x\nport: 3306</bash-stdout><bash-stderr></bash-stderr>",
+   "hide": [
+    "Zqiy⟪⟫pvr7x"
+   ],
+   "why": "A ! command printing a config file: only the first line carries the tag"
+  },
+  {
+   "id": "bang-stdout-authorization",
+   "class": "authorization-raw",
+   "context": "shell-output",
+   "text": "<bash-stdout>authorization: Zq97j8⟪⟫upt3l9</bash-stdout><bash-stderr></bash-stderr>",
+   "hide": [
+    "Zq97j8⟪⟫upt3l9"
+   ],
+   "why": "Header line as ! command output"
+  },
+  {
+   "id": "neg-bang-stdout-type",
+   "class": null,
+   "context": "shell-output",
+   "text": "<bash-stdout>password: string</bash-stdout><bash-stderr></bash-stderr>",
+   "hide": []
+  }
+ ]
+}

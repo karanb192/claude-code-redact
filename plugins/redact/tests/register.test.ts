@@ -208,3 +208,108 @@ describe('restore scope', () => {
   })
 })
 
+describe('gitleaks', () => {
+  const cat = (...parts: string[]): string => parts.join('')
+  const WEAK = cat('Sunrise', '01')
+  const LEAKS = { gitleaks: true }
+
+  type Run = { argv: readonly string[]; cwd?: string; stdin?: string }
+
+  // Stubs the host for a gitleaks run: the .gitleaksignore check, the version probe and the scan.
+  // `skipped` leaves the canaries out of the report, as gitleaks does when it skips its input.
+  function host(on: On, scan: (stdin: string) => { exitCode?: number; stdout?: string; skipped?: boolean } = () => ({ exitCode: 0, stdout: '[]' })) {
+    const runs: Run[] = []
+    const sent: string[] = []
+    const lines: string[] = []
+    const status: Array<string | undefined> = []
+    on('fs.exists', () => ({ value: false }))
+    on('process.run', ($, e) => {
+      runs.push({ argv: e.argv, cwd: e.init?.cwd, stdin: e.init?.stdin })
+      const base = { exitCode: 0, stdout: '', stderr: '', isStdoutTruncated: false, isStderrTruncated: false }
+      if (e.argv[1] === 'version') return { value: base }
+      const stdin = e.init?.stdin ?? ''
+      const { skipped, ...result } = { ...base, ...scan(stdin) }
+      // gitleaks reports the canary tokens the mod writes before and after the texts
+      const canaries = [...stdin.matchAll(/^redact canary (\S+)$/gm)].map((m) => ({ RuleID: 'github-pat', Secret: m[1], Match: m[1], StartLine: 1, EndLine: 1 }))
+      const stdout = result.exitCode === 0 && !skipped ? JSON.stringify([...JSON.parse(result.stdout || '[]'), ...canaries]) : result.stdout
+      return { value: { ...result, stdout } }
+    })
+    on('prompt.submit', ($, e) => { sent.push(e.text); return { text: e.text } })
+    on('ui.log', ($, e) => { lines.push(e.text); return { value: undefined } })
+    on('ui.status', ($, e) => { status.push(e.text); return { value: undefined } })
+    return { runs, sent, lines, status }
+  }
+
+  const finding = (secret: string) => JSON.stringify([{ RuleID: 'kv-secret', Secret: secret, Match: `password: ${secret}`, StartLine: 2, EndLine: 2 }])
+  const submit = ($: Engine, text: string) =>
+    $.prompt.submit({ text, origin: { kind: 'composer' }, wait: false })
+
+  test('off by default: no process is started', async ($, on) => {
+    const { runs, sent } = host(on)
+    await submit($, `password: ${WEAK}`)
+    expect(runs).toEqual([])
+    expect(sent).toEqual([`password: ${WEAK}`])
+  })
+
+  test('on: a value gitleaks finds and the built-in rules miss is hidden', { options: LEAKS }, async ($, on) => {
+    const { runs, sent, lines } = host(on, (stdin) => ({ stdout: stdin.includes(WEAK) ? finding(WEAK) : '[]' }))
+    await submit($, `password: ${WEAK}`)
+    expect(sent).toEqual([expect.stringMatching(/^password: \[REDACTED:KV_SECRET#[0-9a-f]{8}\]$/)])
+    expect(lines).toEqual(['hid 1 KV_SECRET in your prompt'])
+    const scanRun = runs.find((r) => r.argv[1] === 'stdin')
+    expect(scanRun?.cwd).toMatch(/\/gitleaks$/)
+    expect(scanRun?.argv[scanRun.argv.indexOf('--gitleaks-ignore-path') + 1]).toBe(scanRun?.cwd)
+    expect(scanRun?.stdin).toMatch(new RegExp(`^redact canary ghp_\\w{36}\\npassword: ${WEAK}\\nredact canary ghp_\\w{36}\\n$`))
+    expect(scanRun?.argv).toContain('--ignore-gitleaks-allow')
+    expect(scanRun?.argv[scanRun.argv.indexOf('--config') + 1]).toMatch(/\/gitleaks\/redact\.toml$/)
+  })
+
+  test('on: the binary path and rules file options are passed through', { options: { ...LEAKS, gitleaksPath: '/opt/gitleaks', gitleaksRules: '/etc/rules.toml' } }, async ($, on) => {
+    const { runs } = host(on)
+    await submit($, 'hello')
+    expect(runs.map((r) => r.argv[0])).toEqual(['/opt/gitleaks', '/opt/gitleaks'])
+    const scanRun = runs.find((r) => r.argv[1] === 'stdin')
+    expect(scanRun?.argv[scanRun.argv.indexOf('--config') + 1]).toBe('/etc/rules.toml')
+  })
+
+  test('on: a missing binary warns once and the built-in rules still scan', { options: LEAKS }, async ($, on) => {
+    const lines: string[] = []
+    const status: Array<string | undefined> = []
+    const sent: string[] = []
+    on('process.run', () => ({ deny: 'gitleaks: not found' }))
+    on('prompt.submit', ($, e) => { sent.push(e.text); return { text: e.text } })
+    on('ui.log', ($, e) => { lines.push(e.text); return { value: undefined } })
+    on('ui.status', ($, e) => { status.push(e.text); return { value: undefined } })
+    const key = cat('AK', 'IAZ7Q2M4X6V3B5N7K2')
+    await submit($, `a ${key}`)
+    await submit($, `b ${key}`)
+    expect(sent).toEqual([expect.stringMatching(/^a \[REDACTED:AWS_KEY#/), expect.stringMatching(/^b \[REDACTED:AWS_KEY#/)])
+    expect(lines.filter((l) => l.startsWith('gitleaks did not start'))).toHaveLength(1)
+    expect(status).toEqual(['redact: gitleaks unavailable, built-in rules only'])
+    expect((await $.command.run(run)).text).toMatch(/Gitleaks is unavailable, so only the built-in rules scan\.$/)
+  })
+
+  test('on: a failing scan of a prompt falls back to the built-in rules', { options: LEAKS }, async ($, on) => {
+    const { sent } = host(on, () => ({ exitCode: 2, stdout: '' }))
+    await submit($, `password: ${WEAK}`)
+    expect(sent).toEqual([`password: ${WEAK}`])
+  })
+
+  test('on: a report without the canaries means gitleaks skipped the input; the prompt falls back to the built-in rules', { options: LEAKS }, async ($, on) => {
+    const { sent, runs } = host(on, () => ({ stdout: '[]', skipped: true }))
+    await submit($, `password: ${WEAK}`)
+    expect(runs.some((r) => r.argv[1] === 'stdin')).toBe(true)
+    expect(sent).toEqual([`password: ${WEAK}`])
+  })
+
+  test('on: off with gitleaks starts no scan', { options: { ...LEAKS, off: 'gitleaks' } }, async ($, on) => {
+    const { runs } = host(on)
+    await submit($, `password: ${WEAK}`)
+    expect(runs.filter((r) => r.argv[1] === 'stdin')).toEqual([])
+  })
+
+  test('on: /redact says gitleaks scans alongside the built-in rules', { options: LEAKS }, async ($, on) => {
+    host(on)
+    expect((await $.command.run(run)).text).toMatch(/Gitleaks scans alongside the built-in rules\.$/)
+  })
+})

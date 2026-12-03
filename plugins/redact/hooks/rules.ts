@@ -126,7 +126,7 @@ const NOT_SECRETS = new Set([
   'secret', 'token', 'placeholder', 'redacted', 'example', 'default', 'required', 'optional',
 ])
 
-function plausibleSecret(v: string): boolean {
+export function plausibleSecret(v: string): boolean {
   const lower = v.toLowerCase()
   if (NOT_SECRETS.has(lower)) return false
   if (/^\$\{[^}]*\}$|^\$\(?[A-Za-z_]\w*\)?$|^%[A-Za-z_]\w*%$|^\{\{.*\}\}$|^<.*>$/.test(v)) return false
@@ -144,7 +144,7 @@ function notFiller(v: string): boolean {
 }
 
 // template and build-time slots: {{secret}}, <token>, __API_KEY__, %s, and a bare `Name=` cut off before its value
-function placeholderShaped(v: string): boolean {
+export function placeholderShaped(v: string): boolean {
   return /^(?:\{\{|<|__|%)|(?:\}\}|>|__)$|^[A-Za-z_]+=$/.test(v)
 }
 
@@ -669,7 +669,14 @@ function firstWrappedRule(decoded: string, off: ReadonlySet<string> | undefined)
   return -1
 }
 
-export function scan(text: string, opts: { pii?: boolean; off?: ReadonlySet<string> } = {}): Hit[] {
+export type ScanOptions = {
+  pii?: boolean
+  off?: ReadonlySet<string>
+  /** Hits found by another detector; they take part in overlap resolution after every built-in rule. */
+  extra?: readonly Hit[]
+}
+
+export function scan(text: string, opts: ScanOptions = {}): Hit[] {
   const spans: [number, number][] = []
   PLACEHOLDER.lastIndex = 0
   let masked = text
@@ -723,6 +730,19 @@ export function scan(text: string, opts: { pii?: boolean; off?: ReadonlySet<stri
     if (order < 0) continue
     const rule = RULES[order]!
     found.push({ id: `${rule.id}-base64`, label: rule.label, kind: rule.kind, start, end, value: text.slice(start, end), order })
+  }
+
+  // another detector's hit loses only the parts that fall inside an existing placeholder
+  for (const h of opts.extra ?? []) {
+    if (h.start < 0 || h.end > text.length || h.start >= h.end) continue
+    let from = h.start
+    for (const [s, e] of [...spans, [h.end, h.end] as [number, number]]) {
+      if (e <= from) continue
+      const to = Math.min(s, h.end)
+      if (to > from) found.push({ ...h, start: from, end: to, value: text.slice(from, to), order: RULES.length })
+      from = Math.max(from, e)
+      if (from >= h.end) break
+    }
   }
 
   found.sort((a, b) => a.start - b.start || b.end - b.start - (a.end - a.start) || a.order - b.order)
