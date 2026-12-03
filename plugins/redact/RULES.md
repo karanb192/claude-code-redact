@@ -5,7 +5,7 @@ Every rule lives in `hooks/rules.ts`. Secret rules always run. PII rules run onl
 How a scan settles conflicts:
 
 - A hit covers only the value (the capture group), not the key name or quotes around it.
-- When two hits overlap, the leftmost wins, then the longest, then the rule listed first below.
+- When two hits start at the same place, the longest wins, then the rule listed first below. A hit that starts inside an earlier one and runs past its end widens it, so no tail of either match stays visible.
 - Text inside an existing `[REDACTED:LABEL#hex]` placeholder is never matched again.
 - A secret wrapped in base64 is reported once, over the whole base64 run, with the label of the rule that found it inside (see below).
 - Every quantifier is bounded, and so is the base64 decode pass, so a 2 MB blob of random base64 or of near-miss keys scans in well under a second.

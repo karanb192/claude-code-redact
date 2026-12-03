@@ -671,11 +671,17 @@ export function scan(text: string, opts: { pii?: boolean; off?: ReadonlySet<stri
 
   found.sort((a, b) => a.start - b.start || b.end - b.start - (a.end - a.start) || a.order - b.order)
   const hits: Hit[] = []
-  let lastEnd = -1
   for (const h of found) {
-    if (h.start < lastEnd) continue
+    const last = hits[hits.length - 1]
+    if (last && h.start < last.end) {
+      // a partial overlap widens the earlier hit, so no tail of either match is left visible
+      if (h.end > last.end) {
+        last.end = h.end
+        last.value = text.slice(last.start, last.end)
+      }
+      continue
+    }
     hits.push({ id: h.id, label: h.label, kind: h.kind, start: h.start, end: h.end, value: h.value })
-    lastEnd = h.end
   }
   return hits
 }
