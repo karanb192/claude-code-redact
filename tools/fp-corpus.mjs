@@ -1,14 +1,15 @@
 #!/usr/bin/env node
 // False-positive measurement for the redact rules against pinned public repositories.
 // Run from the repo root: node tools/fp-corpus.mjs
-// Shallow-fetches each pinned commit into /private/tmp/redact-fp-corpus/ (reused when present),
+// Shallow-fetches each pinned commit into the cache folder (REDACT_FP_CACHE, default /private/tmp/redact-fp-corpus
+// on macOS and <temp>/redact-fp-corpus elsewhere; reused when present),
 // scans every text file under 2 MB with scan(text, {pii:false}) and scan(text, {pii:true}),
 // prints a summary and writes tools/fp-corpus-results.md. Always exits 0: the number is the point.
 
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads'
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { availableParallelism } from 'node:os'
+import { availableParallelism, tmpdir } from 'node:os'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -29,7 +30,8 @@ const CORPUS = [
 
 const MAX_BYTES = 2 * 1024 * 1024
 const FILE_TIMEOUT_MS = 15_000
-const CACHE = '/private/tmp/redact-fp-corpus'
+// REDACT_FP_CACHE overrides; macOS keeps its old default, other systems use their temp folder
+const CACHE = process.env.REDACT_FP_CACHE ?? (process.platform === 'darwin' ? '/private/tmp/redact-fp-corpus' : path.join(tmpdir(), 'redact-fp-corpus'))
 const EXCERPT_LEN = 40
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
@@ -68,6 +70,8 @@ function checkout({ repo, sha }) {
   fs.rmSync(dir, { recursive: true, force: true })
   fs.mkdirSync(dir, { recursive: true })
   git(dir, 'init', '-q')
+  // Git for Windows turns LF into CRLF on checkout by default; keep the bytes as published
+  git(dir, 'config', 'core.autocrlf', 'false')
   git(dir, 'fetch', '-q', '--depth', '1', `https://github.com/${repo}.git`, sha)
   git(dir, '-c', 'advice.detachedHead=false', 'checkout', '-q', 'FETCH_HEAD')
   fs.writeFileSync(marker, sha + '\n')
@@ -79,7 +83,8 @@ function* walk(dir, base = dir) {
     if (ent.name === '.git') continue
     const full = path.join(dir, ent.name)
     if (ent.isDirectory()) yield* walk(full, base)
-    else if (ent.isFile()) yield path.relative(base, full)
+    // forward slashes on every platform: hit keys in fp-corpus-labels.json use them
+    else if (ent.isFile()) yield path.relative(base, full).split(path.sep).join('/')
   }
 }
 

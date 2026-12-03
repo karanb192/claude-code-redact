@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'claude-code/testing'
+import { describe, expect, test, type Engine } from 'claude-code/testing'
 import type { CommandRunInput, On, SessionStartInput } from 'claude-code'
 
 // The session.append path is not in this file: on Claude Code 2.1.288 the kit
@@ -125,5 +125,191 @@ describe('prompt.submit', () => {
     await $.prompt.submit({ text: KEY, origin: { kind: 'composer' }, wait: false })
     expect(sent).toEqual([expect.stringMatching(ONE)])
     expect(lines).toEqual([])
+  })
+})
+
+describe('restore scope', () => {
+  const SAME_FILE = { options: { restore: 'same-file' } }
+  const cat = (...parts: string[]): string => parts.join('')
+  const KEY = cat('AK', 'IAZ7Q2M4X6V3B5N7K2')
+
+  // The kit wants every stub registered before the first $ call: stub first, then hide the key.
+  function promptStub(on: On): string[] {
+    const sent: string[] = []
+    on('prompt.submit', ($, e) => { sent.push(e.text); return { text: e.text } })
+    on('ui.log', () => ({ value: undefined }))
+    return sent
+  }
+
+  async function hideKey($: Engine, sent: string[]): Promise<string> {
+    await $.prompt.submit({ text: KEY, origin: { kind: 'composer' }, wait: false })
+    const p = sent[0]?.match(/\[REDACTED:AWS_KEY#[0-9a-f]{8}\]/)?.[0]
+    if (!p) throw new Error('no placeholder in the submitted prompt')
+    return p
+  }
+
+  test('same-file refuses to write a hidden value into a file that does not hold it', SAME_FILE, async ($, on) => {
+    const sent = promptStub(on)
+    const writes: string[] = []
+    on('tool.call', { tool: 'Write' }, ($, e) => { writes.push(e.content); return { result: 'ok' } })
+    on('fs.read', () => ({ deny: 'ENOENT' }))
+    const p = await hideKey($, sent)
+    const r = await $.tool.call({ tool: 'Write', file_path: '/work/public/config.js', content: `key = '${p}'` })
+    expect(r.deny).toMatch(/^redact did not restore \[REDACTED:AWS_KEY#[0-9a-f]{8}\] into \/work\/public\/config\.js/)
+    expect(writes).toEqual([])
+  })
+
+  test('same-file restores into a file that already holds the value', SAME_FILE, async ($, on) => {
+    const sent = promptStub(on)
+    const writes: string[] = []
+    on('tool.call', { tool: 'Write' }, ($, e) => { writes.push(e.content); return { result: 'ok' } })
+    on('fs.read', () => ({ value: `AWS_KEY=${KEY}\n` }))
+    on('fs.stat', () => ({ value: { kind: 'file', size: 64, mtimeMs: 0, isLink: false } }))
+    const p = await hideKey($, sent)
+    await $.tool.call({ tool: 'Write', file_path: '/work/.env', content: `# rotated soon\nAWS_KEY=${p}\n` })
+    expect(writes).toEqual([`# rotated soon\nAWS_KEY=${KEY}\n`])
+  })
+
+  test('same-file refuses a target that is not a regular file, without reading it', SAME_FILE, async ($, on) => {
+    const sent = promptStub(on)
+    let reads = 0
+    on('tool.call', { tool: 'Write' }, () => ({ result: 'ok' }))
+    on('fs.stat', () => ({ value: { kind: 'other', size: 0, mtimeMs: 0, isLink: false } }))
+    on('fs.read', () => { reads += 1; return { value: KEY } })
+    const p = await hideKey($, sent)
+    const r = await $.tool.call({ tool: 'Write', file_path: '/work/fifo', content: p })
+    expect(r.deny).toMatch(/^redact did not restore/)
+    expect(reads).toBe(0)
+  })
+
+  test('same-file finds a value a notebook stores JSON-escaped', SAME_FILE, async ($, on) => {
+    const sent = promptStub(on)
+    const sources: string[] = []
+    on('tool.call', { tool: 'NotebookEdit' }, ($, e) => { sources.push(e.new_source); return { result: 'ok' } })
+    on('fs.stat', () => ({ value: { kind: 'file', size: 64, mtimeMs: 0, isLink: false } }))
+    on('fs.read', () => ({ value: JSON.stringify({ cells: [{ source: [`key = "${KEY}"\n`] }] }) }))
+    const p = await hideKey($, sent)
+    await $.tool.call({ tool: 'NotebookEdit', notebook_path: '/work/n.ipynb', new_source: `key = "${p}"` })
+    expect(sources).toEqual([`key = "${KEY}"`])
+  })
+
+  test('/redact names the same-file rule only when it is on', SAME_FILE, async ($, on) => {
+    on('ui.log', () => ({ value: undefined }))
+    expect((await $.command.run(run)).text).toMatch(/Placeholders are restored only into files that already hold the value\.$/)
+  })
+
+  test('by default a placeholder is restored into any file, as before', async ($, on) => {
+    const sent = promptStub(on)
+    const writes: string[] = []
+    on('tool.call', { tool: 'Write' }, ($, e) => { writes.push(e.content); return { result: 'ok' } })
+    const p = await hideKey($, sent)
+    await $.tool.call({ tool: 'Write', file_path: '/work/new.env', content: `AWS_KEY=${p}` })
+    expect(writes).toEqual([`AWS_KEY=${KEY}`])
+  })
+})
+
+describe('gitleaks', () => {
+  const cat = (...parts: string[]): string => parts.join('')
+  const WEAK = cat('Sunrise', '01')
+  const LEAKS = { gitleaks: true }
+
+  type Run = { argv: readonly string[]; cwd?: string; stdin?: string }
+
+  // Stubs the host for a gitleaks run: the .gitleaksignore check, the version probe and the scan.
+  // `skipped` leaves the canaries out of the report, as gitleaks does when it skips its input.
+  function host(on: On, scan: (stdin: string) => { exitCode?: number; stdout?: string; skipped?: boolean } = () => ({ exitCode: 0, stdout: '[]' })) {
+    const runs: Run[] = []
+    const sent: string[] = []
+    const lines: string[] = []
+    const status: Array<string | undefined> = []
+    on('fs.exists', () => ({ value: false }))
+    on('process.run', ($, e) => {
+      runs.push({ argv: e.argv, cwd: e.init?.cwd, stdin: e.init?.stdin })
+      const base = { exitCode: 0, stdout: '', stderr: '', isStdoutTruncated: false, isStderrTruncated: false }
+      if (e.argv[1] === 'version') return { value: base }
+      const stdin = e.init?.stdin ?? ''
+      const { skipped, ...result } = { ...base, ...scan(stdin) }
+      // gitleaks reports the canary tokens the mod writes before and after the texts
+      const canaries = [...stdin.matchAll(/^redact canary (\S+)$/gm)].map((m) => ({ RuleID: 'github-pat', Secret: m[1], Match: m[1], StartLine: 1, EndLine: 1 }))
+      const stdout = result.exitCode === 0 && !skipped ? JSON.stringify([...JSON.parse(result.stdout || '[]'), ...canaries]) : result.stdout
+      return { value: { ...result, stdout } }
+    })
+    on('prompt.submit', ($, e) => { sent.push(e.text); return { text: e.text } })
+    on('ui.log', ($, e) => { lines.push(e.text); return { value: undefined } })
+    on('ui.status', ($, e) => { status.push(e.text); return { value: undefined } })
+    return { runs, sent, lines, status }
+  }
+
+  const finding = (secret: string) => JSON.stringify([{ RuleID: 'kv-secret', Secret: secret, Match: `password: ${secret}`, StartLine: 2, EndLine: 2 }])
+  const submit = ($: Engine, text: string) =>
+    $.prompt.submit({ text, origin: { kind: 'composer' }, wait: false })
+
+  test('off by default: no process is started', async ($, on) => {
+    const { runs, sent } = host(on)
+    await submit($, `password: ${WEAK}`)
+    expect(runs).toEqual([])
+    expect(sent).toEqual([`password: ${WEAK}`])
+  })
+
+  test('on: a value gitleaks finds and the built-in rules miss is hidden', { options: LEAKS }, async ($, on) => {
+    const { runs, sent, lines } = host(on, (stdin) => ({ stdout: stdin.includes(WEAK) ? finding(WEAK) : '[]' }))
+    await submit($, `password: ${WEAK}`)
+    expect(sent).toEqual([expect.stringMatching(/^password: \[REDACTED:KV_SECRET#[0-9a-f]{8}\]$/)])
+    expect(lines).toEqual(['hid 1 KV_SECRET in your prompt'])
+    const scanRun = runs.find((r) => r.argv[1] === 'stdin')
+    expect(scanRun?.cwd).toMatch(/\/gitleaks$/)
+    expect(scanRun?.argv[scanRun.argv.indexOf('--gitleaks-ignore-path') + 1]).toBe(scanRun?.cwd)
+    expect(scanRun?.stdin).toMatch(new RegExp(`^redact canary ghp_\\w{36}\\npassword: ${WEAK}\\nredact canary ghp_\\w{36}\\n$`))
+    expect(scanRun?.argv).toContain('--ignore-gitleaks-allow')
+    expect(scanRun?.argv[scanRun.argv.indexOf('--config') + 1]).toMatch(/\/gitleaks\/redact\.toml$/)
+  })
+
+  test('on: the binary path and rules file options are passed through', { options: { ...LEAKS, gitleaksPath: '/opt/gitleaks', gitleaksRules: '/etc/rules.toml' } }, async ($, on) => {
+    const { runs } = host(on)
+    await submit($, 'hello')
+    expect(runs.map((r) => r.argv[0])).toEqual(['/opt/gitleaks', '/opt/gitleaks'])
+    const scanRun = runs.find((r) => r.argv[1] === 'stdin')
+    expect(scanRun?.argv[scanRun.argv.indexOf('--config') + 1]).toBe('/etc/rules.toml')
+  })
+
+  test('on: a missing binary warns once and the built-in rules still scan', { options: LEAKS }, async ($, on) => {
+    const lines: string[] = []
+    const status: Array<string | undefined> = []
+    const sent: string[] = []
+    on('process.run', () => ({ deny: 'gitleaks: not found' }))
+    on('prompt.submit', ($, e) => { sent.push(e.text); return { text: e.text } })
+    on('ui.log', ($, e) => { lines.push(e.text); return { value: undefined } })
+    on('ui.status', ($, e) => { status.push(e.text); return { value: undefined } })
+    const key = cat('AK', 'IAZ7Q2M4X6V3B5N7K2')
+    await submit($, `a ${key}`)
+    await submit($, `b ${key}`)
+    expect(sent).toEqual([expect.stringMatching(/^a \[REDACTED:AWS_KEY#/), expect.stringMatching(/^b \[REDACTED:AWS_KEY#/)])
+    expect(lines.filter((l) => l.startsWith('gitleaks did not start'))).toHaveLength(1)
+    expect(status).toEqual(['redact: gitleaks unavailable, built-in rules only'])
+    expect((await $.command.run(run)).text).toMatch(/Gitleaks is unavailable, so only the built-in rules scan\.$/)
+  })
+
+  test('on: a failing scan of a prompt falls back to the built-in rules', { options: LEAKS }, async ($, on) => {
+    const { sent } = host(on, () => ({ exitCode: 2, stdout: '' }))
+    await submit($, `password: ${WEAK}`)
+    expect(sent).toEqual([`password: ${WEAK}`])
+  })
+
+  test('on: a report without the canaries means gitleaks skipped the input; the prompt falls back to the built-in rules', { options: LEAKS }, async ($, on) => {
+    const { sent, runs } = host(on, () => ({ stdout: '[]', skipped: true }))
+    await submit($, `password: ${WEAK}`)
+    expect(runs.some((r) => r.argv[1] === 'stdin')).toBe(true)
+    expect(sent).toEqual([`password: ${WEAK}`])
+  })
+
+  test('on: off with gitleaks starts no scan', { options: { ...LEAKS, off: 'gitleaks' } }, async ($, on) => {
+    const { runs } = host(on)
+    await submit($, `password: ${WEAK}`)
+    expect(runs.filter((r) => r.argv[1] === 'stdin')).toEqual([])
+  })
+
+  test('on: /redact says gitleaks scans alongside the built-in rules', { options: LEAKS }, async ($, on) => {
+    host(on)
+    expect((await $.command.run(run)).text).toMatch(/Gitleaks scans alongside the built-in rules\.$/)
   })
 })

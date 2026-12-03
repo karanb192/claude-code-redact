@@ -2,12 +2,12 @@
 
 Rerun: `node tools/fp-corpus.mjs`
 
-- Date: 2026-10-03T14:24:52.630Z
-- Node: v26.0.0
-- Rules: plugins/redact/hooks/rules.ts, 31 rules, sha256 prefix c061294e56a777ac
-- Corpus: 11 public repositories at pinned commits, shallow-fetched into /private/tmp/redact-fp-corpus
+- Date: 2026-12-03T13:49:54.527Z
+- Node: v26.3.0
+- Rules: plugins/redact/hooks/rules.ts, 34 rules, sha256 prefix 9cf8a04a1c75d58b
+- Corpus: 11 public repositories at pinned commits, shallow-fetched into /tmp/redact-fp-corpus
 - Scanned: 42836 text files, 51442316 bytes (49.1 MB); files over 2 MB, binary files (null byte) and .git skipped
-- Per-file timeout: 15 s; wall time 8.2 s with 8 worker threads
+- Per-file timeout: 15 s; wall time 0.8 s with 8 worker threads
 
 ## Secret-rule hits, labelled
 
@@ -22,18 +22,18 @@ Every secret hit below was opened at its line and labelled by hand. Labels live 
 
 | repo | sha | files scanned | bytes | secret hits | pii hits | seconds |
 |---|---|--:|--:|--:|--:|--:|
-| changesets/changesets | c73949ba7b31 | 328 | 2190715 | 4 | 3 | 0.2 |
-| psf/requests | 611c6162cbc4 | 122 | 1547802 | 6 | 70 | 0.1 |
+| changesets/changesets | c73949ba7b31 | 328 | 2190715 | 4 | 3 | 0.1 |
+| psf/requests | 611c6162cbc4 | 122 | 1547802 | 6 | 70 | 0.0 |
 | spf13/cobra | adbc8813901b | 65 | 631792 | 0 | 6 | 0.0 |
-| GoogleCloudPlatform/microservices-demo | 38e7348eb289 | 340 | 1995447 | 0 | 30 | 0.1 |
+| GoogleCloudPlatform/microservices-demo | 38e7348eb289 | 340 | 1995447 | 0 | 30 | 0.0 |
 | docker/awesome-compose | 30f4b7f6a6c3 | 458 | 8096041 | 5 | 14 | 0.1 |
-| tldr-pages/tldr | 0653c297d0a8 | 39933 | 19527812 | 1 | 350 | 7.2 |
-| twbs/bootstrap | c1f9b9db4dd1 | 678 | 13104586 | 0 | 72 | 0.2 |
-| highlightjs/cdn-release | 47245af257d8 | 442 | 1742002 | 0 | 82 | 0.1 |
+| tldr-pages/tldr | 0653c297d0a8 | 39933 | 19527812 | 1 | 350 | 0.4 |
+| twbs/bootstrap | c1f9b9db4dd1 | 678 | 13104586 | 0 | 72 | 0.1 |
+| highlightjs/cdn-release | 47245af257d8 | 442 | 1742002 | 0 | 82 | 0.0 |
 | auth0/node-jsonwebtoken | b924272f2919 | 84 | 243233 | 24 | 1 | 0.0 |
-| panva/jose | 2a3a5259683f | 346 | 1584528 | 27 | 14 | 0.1 |
+| panva/jose | 2a3a5259683f | 346 | 1584528 | 27 | 14 | 0.0 |
 | motdotla/dotenv | 05215e09b735 | 40 | 778358 | 1 | 8 | 0.0 |
-| **total** | | **42836** | **51442316** | **68** | **650** | **8.2** |
+| **total** | | **42836** | **51442316** | **68** | **650** | **0.8** |
 
 ## Secret labels per rule
 
@@ -62,17 +62,17 @@ Every secret hit below was opened at its line and labelled by hand. Labels live 
 
 ## Skipped files
 
-- changesets/changesets: 12 binary, 0 over 2 MB, 0 timed out, 0 errors; slowest file packages/cli/CHANGELOG.md at 11 ms
-- psf/requests: 5 binary, 1 over 2 MB, 0 timed out, 0 errors; slowest file ext/requests-logo.svg at 32 ms
+- changesets/changesets: 12 binary, 0 over 2 MB, 0 timed out, 0 errors; slowest file packages/cli/CHANGELOG.md at 22 ms
+- psf/requests: 5 binary, 1 over 2 MB, 0 timed out, 0 errors; slowest file ext/requests-logo.svg at 39 ms
 - spf13/cobra: 1 binary, 0 over 2 MB, 0 timed out, 0 errors; slowest file completions_test.go at 5 ms
 - GoogleCloudPlatform/microservices-demo: 23 binary, 1 over 2 MB, 0 timed out, 0 errors; slowest file src/paymentservice/package-lock.json at 9 ms
-- docker/awesome-compose: 44 binary, 0 over 2 MB, 0 timed out, 0 errors; slowest file elasticsearch-logstash-kibana/logstash/nginx.log at 77 ms
-- tldr-pages/tldr: 11 binary, 0 over 2 MB, 0 timed out, 0 errors; slowest file pages.zh/common/venv.md at 7 ms
-- twbs/bootstrap: 115 binary, 0 over 2 MB, 0 timed out, 0 errors; slowest file dist/css/bootstrap.css.map at 30 ms
-- highlightjs/cdn-release: 2 binary, 0 over 2 MB, 0 timed out, 0 errors; slowest file build/highlight.js at 22 ms
+- docker/awesome-compose: 44 binary, 0 over 2 MB, 0 timed out, 0 errors; slowest file elasticsearch-logstash-kibana/logstash/nginx.log at 55 ms
+- tldr-pages/tldr: 11 binary, 0 over 2 MB, 0 timed out, 0 errors; slowest file contributing-guides/style-guide.md at 2 ms
+- twbs/bootstrap: 115 binary, 0 over 2 MB, 0 timed out, 0 errors; slowest file package-lock.json at 29 ms
+- highlightjs/cdn-release: 2 binary, 0 over 2 MB, 0 timed out, 0 errors; slowest file build/highlight.js at 18 ms
 - auth0/node-jsonwebtoken: 0 binary, 0 over 2 MB, 0 timed out, 0 errors; slowest file CHANGELOG.md at 2 ms
-- panva/jose: 2 binary, 0 over 2 MB, 0 timed out, 0 errors; slowest file package-lock.json at 6 ms
-- motdotla/dotenv: 1 binary, 0 over 2 MB, 0 timed out, 0 errors; slowest file package-lock.json at 22 ms
+- panva/jose: 2 binary, 0 over 2 MB, 0 timed out, 0 errors; slowest file CHANGELOG.md at 6 ms
+- motdotla/dotenv: 1 binary, 0 over 2 MB, 0 timed out, 0 errors; slowest file package-lock.json at 19 ms
 
 ## Secret hits
 

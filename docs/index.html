@@ -15,7 +15,7 @@
 <meta name="twitter:title" content="redact for Claude Code">
 <meta name="twitter:description" content="Secrets and PII become placeholders before Claude reads them. Edits still work. Nothing leaves the machine.">
 <meta name="twitter:image" content="https://redact.aidojo.si/social-preview.png">
-<meta name="description" content="A Claude Code mod that swaps secrets and opt-in PII for placeholders before the model reads them and before the session file keeps them. No network, no processes, no model call.">
+<meta name="description" content="A Claude Code mod that swaps secrets and opt-in PII for placeholders before the model reads them and before the session file keeps them. No network and no model call; an optional gitleaks detector runs the local binary.">
 <style>
 :root {
   --bg: #FAF9F5;
@@ -197,6 +197,7 @@ footer a:hover { text-decoration: underline; }
       <button class="copy" type="button" id="copy-btn" aria-label="Copy install commands">Copy</button>
     </div>
     <p class="after-install">Then run <code>/reload-plugins</code> in an open session. Needs Claude Code 2.1.287 or later.</p>
+    <p class="after-install">Optional: install the gitleaks 8 binary and set <code>gitleaks</code> to <code>true</code> in <code>/config</code> for a second detector, and <code>restore</code> to <code>same-file</code> so hidden values go back only into files that already hold them.</p>
 
     <div class="example">
       <div class="label">A headless <code>claude -p</code> run on Claude Code 2.1.288. The prompt held a fake AWS access key id.</div>
@@ -215,11 +216,11 @@ footer a:hover { text-decoration: underline; }
     <div class="cards">
       <div class="card">
         <h3>Nothing leaves the machine</h3>
-        <p>Reach L0. It runs no process, makes no network call and asks no model. Detection is regex plus checksums. The value map lives in session memory and is gone at exit.</p>
+        <p>No network call and no model call. By default it runs no process: detection is regex plus checksums. Turn on <code>gitleaks</code> for a second detector, the local gitleaks binary fed through stdin. If it fails on a row, the row is withheld, never sent raw. The value map lives in session memory and is gone at exit.</p>
       </div>
       <div class="card">
         <h3>Edits get the real value</h3>
-        <p>Placeholders are swapped back only inside <code>Edit</code>, <code>Write</code> and <code>NotebookEdit</code> arguments, so an edit to a line that held a key still matches the file. <code>Bash</code> never gets the real value.</p>
+        <p>Placeholders are swapped back only inside <code>Edit</code>, <code>Write</code> and <code>NotebookEdit</code> arguments, so an edit to a line that held a key still matches the file. <code>Bash</code> never gets the real value. With <code>restore: same-file</code> a value goes back only into a file that already holds it, so a prompt injection cannot copy it anywhere else.</p>
         <p class="note">Driven live on 2.1.288: a key typed in the prompt, Claude asked to save it, the file on disk holds the real key while every conversation row holds the placeholder.</p>
       </div>
       <div class="card">
@@ -233,10 +234,10 @@ footer a:hover { text-decoration: underline; }
 <section id="catches">
   <div class="wrap">
     <h2>What it catches</h2>
-    <p class="muted">31 rules. Each one has a fake example and a public source in <a href="https://github.com/karanb192/claude-code-redact/blob/main/plugins/redact/RULES.md">RULES.md</a>. Any rule can be switched off by id.</p>
+    <p class="muted">34 built-in rules, plus the optional gitleaks rules. Each one has a fake example and a public source in <a href="https://github.com/karanb192/claude-code-redact/blob/main/plugins/redact/RULES.md">RULES.md</a>. Any rule can be switched off by id.</p>
     <div class="catch">
       <div class="group secrets">
-        <h3>Secrets <span class="tag">always on, 24 rules</span></h3>
+        <h3>Secrets <span class="tag">always on, 25 rules</span></h3>
         <ul>
           <li>AWS access key ids and secret access keys</li>
           <li>GitHub, GitLab, npm, PyPI and Hugging Face tokens</li>
@@ -248,13 +249,14 @@ footer a:hover { text-decoration: underline; }
           <li>JWTs (header must decode to JSON with <code>alg</code>)</li>
           <li>PEM private key blocks, complete or truncated</li>
           <li>Database URLs that carry a password</li>
+          <li>Mail, file transfer and directory URLs that carry a password</li>
           <li><code>Authorization</code> header values</li>
           <li>Generic <code>password=</code>, <code>api_key=</code> style values with enough entropy</li>
         <li>Any prefix-shaped token above wrapped in base64</li>
         </ul>
       </div>
       <div class="group pii">
-        <h3>PII <span class="tag">opt-in, 7 rules</span></h3>
+        <h3>PII <span class="tag">opt-in, 9 rules</span></h3>
         <ul>
           <li>Email addresses</li>
           <li>Payment cards (Luhn check)</li>
@@ -263,10 +265,13 @@ footer a:hover { text-decoration: underline; }
           <li>IBAN (mod-97 check)</li>
           <li>India Aadhaar (Verhoeff check)</li>
           <li>India PAN</li>
+          <li>Belgian national register number (mod-97 check)</li>
+          <li>Dutch BSN after its name (eleven test)</li>
         </ul>
         <p class="small muted" style="margin:12px 0 0">Set <code>pii</code> to <code>true</code> to turn these on.</p>
       </div>
     </div>
+    <p class="small muted" style="margin:16px 0 0">Optional, with <code>gitleaks</code> on: the gitleaks default rules, plus weak passwords in config lines, password hashes, notification and push URLs, session cookies, and database client passwords (MySQL, MariaDB, SQL Server, Redis, MongoDB, Oracle, DB2, JDBC and ADO.NET connection strings). Checked against 147 synthetic cases.</p>
   </div>
 </section>
 
@@ -294,9 +299,9 @@ footer a:hover { text-decoration: underline; }
       <h2>For teams</h2>
       <ul>
         <li>Ship it from your managed marketplace and pin a reviewed version.</li>
-        <li>Set <code>pii</code> and <code>off</code> under <code>pluginConfigs</code> in settings.</li>
+        <li>Set <code>pii</code>, <code>off</code>, <code>restore</code> and <code>gitleaks</code> under <code>pluginConfigs</code> in settings.</li>
         <li>Users can disable a plugin they installed themselves. Org-wide enforcement needs managed settings: see the <a href="https://code.claude.com/docs/en/plugins/mods/admin">plugin admin docs</a>.</li>
-        <li>Read the five-line threat model and the hook code before rollout: 225 lines, plus the rule file.</li>
+        <li>Read the five-line threat model and the hook code before rollout: about 580 lines, plus the rule files.</li>
       </ul>
       <a class="cta" href="https://github.com/karanb192/claude-code-redact">Read the code on GitHub</a>
     </div>

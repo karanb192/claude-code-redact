@@ -20,8 +20,9 @@ export function placeholder(hit: Hit, salt: string): string {
 
 export type Redacted = { text: string; hits: Hit[]; pairs: Array<[string, string]> }
 
-export function redactText(text: string, salt: string, cfg: Settings): Redacted {
-  const hits = scan(text, { pii: cfg.pii, off: cfg.off })
+/** `extra` holds hits another detector found in this text (see gitleaks.ts). */
+export function redactText(text: string, salt: string, cfg: Settings, extra: readonly Hit[] = []): Redacted {
+  const hits = scan(text, { pii: cfg.pii, off: cfg.off, extra })
   if (hits.length === 0) return { text, hits, pairs: [] }
   const pairs: Array<[string, string]> = []
   let out = ''
@@ -38,23 +39,39 @@ export function redactText(text: string, salt: string, cfg: Settings): Redacted 
 
 export type RedactedBlocks = { blocks: ApiContentBlock[]; hits: Hit[]; pairs: Array<[string, string]> }
 
-export function redactBlocks(blocks: readonly ApiContentBlock[], salt: string, cfg: Settings): RedactedBlocks {
+/** Hits another detector found, looked up by the text they were found in. */
+export type ExtraHits = (text: string) => readonly Hit[]
+
+const NO_EXTRA: ExtraHits = () => []
+
+/** The texts redactBlocks scans, in the order it scans them. */
+export function textsOf(blocks: readonly ApiContentBlock[]): string[] {
+  const texts: string[] = []
+  for (const block of blocks) {
+    if (block.type === 'text' && typeof block.text === 'string') texts.push(block.text)
+    else if (block.type === 'tool_result' && typeof block.content === 'string') texts.push(block.content)
+    else if (block.type === 'tool_result' && Array.isArray(block.content)) texts.push(...textsOf(block.content as ApiContentBlock[]))
+  }
+  return texts
+}
+
+export function redactBlocks(blocks: readonly ApiContentBlock[], salt: string, cfg: Settings, extra: ExtraHits = NO_EXTRA): RedactedBlocks {
   const out: ApiContentBlock[] = []
   const hits: Hit[] = []
   const pairs: Array<[string, string]> = []
   for (const block of blocks) {
     if (block.type === 'text' && typeof block.text === 'string') {
-      const r = redactText(block.text, salt, cfg)
+      const r = redactText(block.text, salt, cfg, extra(block.text))
       hits.push(...r.hits)
       pairs.push(...r.pairs)
       out.push(r.hits.length ? { ...block, text: r.text } : block)
     } else if (block.type === 'tool_result' && typeof block.content === 'string') {
-      const r = redactText(block.content, salt, cfg)
+      const r = redactText(block.content, salt, cfg, extra(block.content))
       hits.push(...r.hits)
       pairs.push(...r.pairs)
       out.push(r.hits.length ? { ...block, content: r.text } : block)
     } else if (block.type === 'tool_result' && Array.isArray(block.content)) {
-      const r = redactBlocks(block.content as ApiContentBlock[], salt, cfg)
+      const r = redactBlocks(block.content as ApiContentBlock[], salt, cfg, extra)
       hits.push(...r.hits)
       pairs.push(...r.pairs)
       out.push(r.hits.length ? { ...block, content: r.blocks } : block)

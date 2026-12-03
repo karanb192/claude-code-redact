@@ -1,7 +1,7 @@
 {
   "name": "redact",
   "version": "0.1.0",
-  "description": "Redacts secrets and PII from every row Claude Code stores, before the model reads it and before the transcript keeps it. Reach L0: no network, no processes, no files.",
+  "description": "Redacts secrets and PII from every row Claude Code stores, before the model reads it and before the transcript keeps it. No network, no model call; an optional gitleaks detector runs the local gitleaks binary.",
   "author": { "name": "Karan Bansal", "url": "https://github.com/karanb192" },
   "homepage": "https://redact.aidojo.si",
   "repository": "https://github.com/karanb192/claude-code-redact",
@@ -12,7 +12,7 @@
     "pii": {
       "type": "boolean",
       "title": "Redact PII",
-      "description": "Also hide email addresses, phone numbers, payment cards, SSNs, Aadhaar, PAN and IBAN. Secrets are always hidden.",
+      "description": "Also hide email addresses, phone numbers, payment cards, SSNs, Aadhaar, PAN, IBAN, Belgian national numbers and Dutch BSNs. Secrets are always hidden.",
       "default": false
     },
     "quiet": {
@@ -25,6 +25,31 @@
       "type": "string",
       "title": "Rules off",
       "description": "Comma-separated rule ids to skip, for example generic-secret,email. Ids are listed in RULES.md.",
+      "default": ""
+    },
+    "restore": {
+      "type": "string",
+      "title": "Restore placeholders",
+      "description": "anywhere (the default, as before): put a hidden value back into any file Edit, Write or NotebookEdit touches. same-file (recommended): only into a file that already holds it, so a hidden value cannot be copied into another file.",
+      "options": ["anywhere", "same-file"],
+      "default": "anywhere"
+    },
+    "gitleaks": {
+      "type": "boolean",
+      "title": "gitleaks: enabled",
+      "description": "Also scan every row with the local gitleaks binary, as a second detector (gitleaks rules plus the bundled gitleaks/redact.toml). Off by default; without the binary, the built-in rules scan alone.",
+      "default": false
+    },
+    "gitleaksRules": {
+      "type": "file",
+      "title": "gitleaks: rules file",
+      "description": "Absolute path of a gitleaks config to use instead of the bundled gitleaks/redact.toml; it must keep the gitleaks default rules. Empty uses the bundled file.",
+      "default": ""
+    },
+    "gitleaksPath": {
+      "type": "file",
+      "title": "gitleaks: binary path",
+      "description": "Absolute path of the gitleaks executable. Empty runs gitleaks from PATH.",
       "default": ""
     }
   }

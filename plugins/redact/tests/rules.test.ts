@@ -149,6 +149,12 @@ const DB_URLS = [
   cat('redis', '://:r3d1sP4ss!', '@cache.test:6379/0'),
   cat('amqp', '://guest:Gu3stPw77', '@mq.test:5672/vhost'),
 ] as const
+const MAIL_URLS = [
+  cat('smtp', '://mailer:Qm7vT2kP9xW4', '@mail.internal.test:587'),
+  cat('smtps', '://notify%40corp.test:Hb4!nR8sLq2z', '@smtp.internal.test:465'),
+  cat('sftp', '://deploy:Zt6wE3rY8uK1', '@files.internal.test/upload'),
+  cat('ldaps', '://cn=reader:Pv5sN9cX2mJ7', '@ldap.internal.test:636'),
+] as const
 const BEARER = cat('B7U3ts9mwuLTxQYen8gvFVIks', 'TqnsCWhAV3vAUlr')
 const BASIC = cat('dXNlcjpwYXNz', 'd29yZDEyMw==')
 
@@ -480,6 +486,24 @@ const SECRET_CASES: Case[] = [
     ],
   },
   {
+    id: 'url-credentials',
+    label: 'URL_CREDENTIALS',
+    positives: [
+      { text: `mailer_dsn: ${MAIL_URLS[0]}`, value: MAIL_URLS[0] },
+      { text: `MAILER_DSN="${MAIL_URLS[1]}"`, value: MAIL_URLS[1] },
+      { text: `rclone copy . ${MAIL_URLS[2]}`, value: MAIL_URLS[2] },
+      { text: `uri = '${MAIL_URLS[3]}'`, value: MAIL_URLS[3] },
+    ],
+    negatives: [
+      'smtp://mail.internal.test:587',
+      'MAILER_DSN=smtp://${SMTP_USER}:${SMTP_PASS}@mail.test:587',
+      'sftp://user:<password>@files.test/upload',
+      'ftp://anonymous:password@ftp.test/pub',
+      'imap://localhost:143',
+      'https://admin:Qm7vT2kP9xW4@web.test/',
+    ],
+  },
+  {
     id: 'auth-header',
     label: 'AUTH_HEADER',
     positives: [
@@ -554,6 +578,11 @@ const SECRET_CASES: Case[] = [
   },
 ]
 
+// Belgian national numbers and Dutch BSNs with valid check digits, made up for these tests
+const RRN = [cat('710314', '21504'), cat('041102', '08743'), cat('684600', '30191'), cat('930827', '44278')] as const
+const BSN = [cat('3674', '18253'), cat('2094', '94177'), cat('7629', '84594')] as const
+const dotted = (n: string): string => `${n.slice(0, 2)}.${n.slice(2, 4)}.${n.slice(4, 6)}-${n.slice(6, 9)}.${n.slice(9)}`
+
 const PII_CASES: Case[] = [
   {
     id: 'email',
@@ -622,6 +651,39 @@ const PII_CASES: Case[] = [
       { text: '"pan":"BNZCA5678K"', value: 'BNZCA5678K' },
     ],
     negatives: ['PAN ABCDE1234F', 'abcpe1234f', 'ABCPE12345', 'ABCPE1234'],
+  },
+  {
+    id: 'be-rrn',
+    label: 'BE_RRN',
+    positives: [
+      { text: `rijksregisternummer: ${dotted(RRN[0])}`, value: dotted(RRN[0]) },
+      { text: `"national_number": "${RRN[1]}"`, value: RRN[1] },
+      { text: `BIS ${dotted(RRN[2])} (geboortedatum onbekend)`, value: dotted(RRN[2]) },
+      { text: `${RRN[3].slice(0, 6)} ${RRN[3].slice(6, 9)} ${RRN[3].slice(9)}`, value: `${RRN[3].slice(0, 6)} ${RRN[3].slice(6, 9)} ${RRN[3].slice(9)}` },
+    ],
+    negatives: [
+      `rijksregisternummer: ${dotted(cat('710314', '21505'))}`,
+      `rrn ${cat('711314', '21574')}`,
+      `ref A${RRN[0]} inside an id`,
+      'call 32470123456 tomorrow',
+      'build 20240118123 finished',
+    ],
+  },
+  {
+    id: 'nl-bsn',
+    label: 'NL_BSN',
+    positives: [
+      { text: `BSN: ${BSN[0]}`, value: BSN[0] },
+      { text: `"burgerservicenummer": "${BSN[1].slice(0, 4)}.${BSN[1].slice(4, 6)}.${BSN[1].slice(6)}"`, value: `${BSN[1].slice(0, 4)}.${BSN[1].slice(4, 6)}.${BSN[1].slice(6)}` },
+      { text: `sofinummer ${BSN[2]}`, value: BSN[2] },
+    ],
+    negatives: [
+      `invoice ${BSN[0]} paid`,
+      `BSN: ${cat('3674', '18254')}`,
+      'BSN: 111222333',
+      'bsn: 123456782',
+      `BSN: ${BSN[0]}1`,
+    ],
   },
   {
     id: 'phone',

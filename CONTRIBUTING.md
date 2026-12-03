@@ -9,6 +9,14 @@ claude plugin test plugins/redact
 
 Both need Claude Code 2.1.287 or later on PATH and no login. The test kit runs the mod's hooks in the real engine.
 
+A change to the optional gitleaks rules (`plugins/redact/gitleaks/redact.toml`) or to `hooks/gitleaks.ts` also needs:
+
+```
+node tools/check-gitleaks-rules.mjs
+```
+
+It needs gitleaks 8 on PATH (or `GITLEAKS=/path/to/gitleaks`) and Node 22.18 or later, for TypeScript type stripping; CI pins gitleaks 8.30.1. The plugin test kit cannot run these cases because it starts no process.
+
 For type checking, load the mod once so Claude Code writes the type declarations for your build, then run tsc:
 
 ```

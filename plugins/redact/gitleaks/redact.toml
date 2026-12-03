@@ -1,0 +1,154 @@
+# gitleaks rules for the redact mod: the gitleaks defaults plus shapes the defaults leave out.
+# Used when the `gitleaks` option is on and `gitleaksConfig` is empty. Rule ids show up in
+# placeholders (kv-secret becomes [REDACTED:KV_SECRET#...]) and can be skipped with
+# `off`, as `gitleaks:<id>` for one rule or `gitleaks` for all of them.
+#
+# The mod filters what free-form rules report (hooks/gitleaks.ts): values of KEY_NAMED_RULES must
+# sit under a secret-named key and not read as code (string, this.password); values of
+# CONTEXT_RULES must not be a reference or a placeholder ($PASS, $(cat f), ${PASS}, <token>).
+
+title = "redact"
+
+[extend]
+useDefault = true
+
+# A password in URL userinfo, any scheme: smtp://, postgres://, amqp://, https://, ...
+[[rules]]
+id = "credential-url"
+description = "Password in the userinfo of a URL"
+regex = '''[a-zA-Z][a-zA-Z0-9+.-]*://[^/\s:@]+:([^@\s/]+)@'''
+secretGroup = 1
+keywords = ["://"]
+
+# A long token as the whole userinfo, as in notification URLs: slack://<token>@channel
+[[rules]]
+id = "token-url-userinfo"
+description = "Token as the userinfo of a URL"
+regex = '''[a-zA-Z][a-zA-Z0-9+.-]*://([A-Za-z0-9_\-]{16,})@'''
+secretGroup = 1
+keywords = ["://"]
+
+# Crypt-style password hashes: bcrypt, sha256/sha512-crypt, argon2, apr1 (htpasswd, basic auth configs)
+[[rules]]
+id = "password-hash"
+description = "Crypt-style password hash"
+regex = '''(\$2[abxy]?\$\d{2}\$[./A-Za-z0-9]{53}|\$[56]\$(?:rounds=\d+\$)?[./A-Za-z0-9]{1,16}\$[./A-Za-z0-9]{43,86}|\$argon2(?:id|i|d)\$[^\s"']+|\$apr1\$[./A-Za-z0-9]{1,8}\$[./A-Za-z0-9]{22})'''
+keywords = ["$2", "$5$", "$6$", "$argon2", "$apr1$"]
+
+# A secret-named key at the start of a config line, with any value of 3 or more characters, weak
+# passwords included. Anchored to the line start (after optional wrapper tags such as the
+# <bash-stdout> around `!` command output, a `cat -n` line number, `export` or a YAML list dash) so
+# that code such as `if (password == input)` does not match. A value ends at `</`, where such a wrapper
+# closes. The mod also checks that the secret word ends a word of the key name, so `passenger_backend`
+# and `tokenizer` do not count.
+[[rules]]
+id = "kv-secret"
+description = "Secret-named key in a config line"
+regex = '''(?im)^(?:<[a-z][a-z0-9-]*>)*(?:[ \t]*\d+\t)?[ \t]*(?:export[ \t]+|-[ \t]+)?["']?[a-z0-9_.-]*(?:pass(?:word|wd|phrase)?|pwd|secret|token|salt|api[_-]?key|(?:app|master|encryption|signing|private|secret|access)[_-]?key|dsn|credentials?)[a-z0-9_.-]*["']?[ \t]*[:=][ \t]*["']?((?:[^\s"',;<]|<[^/\s]){3,})'''
+secretGroup = 1
+keywords = ["pass", "pwd", "secret", "token", "salt", "key", "dsn", "credential"]
+
+# A secret-named JVM system property on a command line: -Dpublish.pwd=..., -Djavax.net.ssl.keyStorePassword=...
+[[rules]]
+id = "jvm-property-secret"
+description = "Secret-named -D system property"
+regex = '''(?i)(?:^|\s)-D[a-z0-9_.-]*(?:pass(?:word|wd)?|pwd|secret|token)[a-z0-9_.-]*=["']?([^\s"']{4,})'''
+secretGroup = 1
+keywords = ["-d"]
+
+# An Authorization header whose value is a single token, with no Bearer, Basic or Token scheme
+[[rules]]
+id = "authorization-raw"
+description = "Authorization header without a scheme"
+regex = '''(?im)^(?:<[a-z][a-z0-9-]*>)*[ \t]*["']?(?:proxy-)?authorization["']?[ \t]*:[ \t]*["']?((?:[^\s"'<]|<[^/\s]){8,})["']?[ \t]*(?:</?[a-z][a-z0-9-]*>)*\r?$'''
+secretGroup = 1
+keywords = ["authorization"]
+
+# A session cookie value: Cookie and Set-Cookie headers, curl -b/--cookie, cookie names with sess, sid, token, auth
+[[rules]]
+id = "session-cookie"
+description = "Session cookie value"
+regex = '''(?i)(?:\b(?:set-)?cookie["']?[ \t]*:|\s(?:-b|--cookie)[ \t]+["']?)[^\n]*?\b[a-z0-9_.-]*(?:sess|session|sid|token|auth|remember|jwt)[a-z0-9_.-]*=([^;\s"',]{16,})'''
+secretGroup = 1
+keywords = ["cookie", "-b "]
+
+# base64 decoded inline in a shell: echo <b64> | base64 -d, printf '%s' '<b64>' | base64 --decode
+[[rules]]
+id = "base64-decode-inline"
+description = "base64 value decoded inline in a shell"
+regex = '''(?:echo|printf)(?:[ \t]+-[a-zA-Z]+)*(?:[ \t]+["']%s["'])?[ \t]+["']?([A-Za-z0-9+/]{8,}={0,2})["']?[ \t]*\|[ \t]*base64[ \t]+(?:-d|-D|--decode)'''
+secretGroup = 1
+keywords = ["base64"]
+
+# Uptime Kuma push monitor token: /api/push/<token>
+[[rules]]
+id = "uptime-kuma-push"
+description = "Uptime Kuma push token"
+regex = '''/api/push/([A-Za-z0-9]{8,64})\b'''
+secretGroup = 1
+keywords = ["/api/push/"]
+
+# A secret-named XML element: <password>...</password>, <ns:clientSecret>...</ns:clientSecret>
+[[rules]]
+id = "xml-secret-element"
+description = "Secret-named XML element"
+regex = '''(?i)<(?:[a-z0-9_.-]+:)?(?:password|passwd|secret|token|api[_-]?key|client[_-]?secret|private[_-]?key)>([^<\s]{3,})</'''
+secretGroup = 1
+keywords = ["password>", "passwd>", "secret>", "token>", "key>"]
+
+# Database clients. Flags are case-sensitive (mysql -P is the port), client names are not. The mysql
+# family takes the password glued to -p: `-p secret` prompts and reads `secret` as the database name.
+[[rules]]
+id = "db-cli-password"
+description = "Password flag of a database command-line client"
+regex = '''(?:(?i:\b(?:mysql|mysqldump|mysqladmin|mysqlimport|mysqlshow|mysqlcheck|mysqlpump|mysqlsh|mariadb|mariadb-dump|mariadb-admin|mariadb-import|mariadb-check))\b[^\n|&]*?\s-p|(?i:\b(?:sqlcmd|bcp|osql|isql|mssql-cli))\b[^\n|&]*?\s-P[ \t]*|(?i:\b(?:redis-cli|keydb-cli))\b[^\n|&]*?\s(?:-a[ \t]*|--pass[ \t]+)|(?i:\b(?:mongo|mongosh|mongodump|mongorestore|mongoexport|mongoimport|cqlsh|cypher-shell|clickhouse-client|clickhouse|influx|isql-fb|nzsql|vsql))\b[^\n|&]*?\s(?:-p[ \t]+|--password[ \t=]+|-password[ \t]+)|(?i:\b(?:mysql\w*|mariadb[\w-]*|psql|pg_dump\w*|sqlcmd|bcp|java|h2|org\.h2\.tools\.\w+|liquibase|flyway|mysqlsh))\b[^\n|&]*?\s--?password[=][ \t]*|(?i:\b(?:org\.h2\.tools\.\w+|h2|flyway|liquibase))\b[^\n|&]*?\s-password[ \t]+)["']?([^\s"']+)'''
+secretGroup = 1
+keywords = ["mysql", "mariadb", "sqlcmd", "bcp", "osql", "isql", "redis-cli", "keydb", "mongo", "cqlsh", "cypher-shell", "clickhouse", "influx", "nzsql", "vsql", "h2", "flyway", "liquibase", "psql", "pg_dump", "-password", "--password"]
+
+# Oracle tools: sqlplus, expdp, impdp, rman, sqlldr, conn with user/password@connect
+[[rules]]
+id = "db-cli-userpass"
+description = "Oracle user/password@connect"
+regex = '''(?i:\b(?:sqlplus|sqlcl|sql|expdp|impdp|exp|imp|rman|sqlldr|dgmgrl|conn|connect))\b(?:[ \t]+-\w+)*[ \t]+["']?[A-Za-z0-9_$#.]+/([^@\s"'/]+)@'''
+secretGroup = 1
+keywords = ["sqlplus", "sqlcl", "expdp", "impdp", "exp", "imp", "rman", "sqlldr", "dgmgrl", "conn"]
+
+# DB2: connect to <db> user <user> using <password>
+[[rules]]
+id = "db-cli-using"
+description = "DB2 connect ... using <password>"
+regex = '''(?i)\bconnect\s+to\s+\S+\s+user\s+\S+\s+using\s+["']?([^\s"';]+)'''
+secretGroup = 1
+keywords = ["using"]
+
+# Password environment variables database clients read, anywhere on a line
+[[rules]]
+id = "db-env-password"
+description = "Database client password variable"
+regex = '''\b(?:MYSQL_PWD|PGPASSWORD|SQLCMDPASSWORD|REDISCLI_AUTH|ISC_PASSWORD|NZ_PASSWORD|DB2PASSWORD|CQLSH_PASSWORD)=["']?([^\s"';]+)'''
+secretGroup = 1
+keywords = ["mysql_pwd", "pgpassword", "sqlcmdpassword", "rediscli_auth", "isc_password", "nz_password", "db2password", "cqlsh_password"]
+
+# Password in a JDBC, ADO.NET or libpq connection string: ;password=  ?password=  &password=  " password="
+[[rules]]
+id = "db-conn-string-password"
+description = "Password in a database connection string"
+regex = '''(?i)(?:jdbc:[a-z0-9]+:[^\s"']*?[;?&:]|(?:server|data source|host|hostname|dbname|database|user id|uid)[ \t]*=[^\n"']*?[;\s])(?:password|pwd)[ \t]*=[ \t]*([^;&\s"']+)'''
+secretGroup = 1
+keywords = ["jdbc:", "password=", "pwd=", "password =", "pwd ="]
+
+# Oracle thin and OCI JDBC: jdbc:oracle:thin:user/password@host
+[[rules]]
+id = "db-jdbc-oracle-userpass"
+description = "Oracle JDBC user/password@host"
+regex = '''(?i)jdbc:oracle:(?:thin|oci):[A-Za-z0-9_$#.]+/([^@\s"']+)@'''
+secretGroup = 1
+keywords = ["jdbc:oracle:"]
+
+# SQLite has no passwords; SQLCipher encrypts a database with PRAGMA key
+[[rules]]
+id = "sqlcipher-key"
+description = "SQLCipher PRAGMA key"
+regex = '''(?i)\bpragma\s+(?:re)?key\s*=\s*["']([^"']+)["']'''
+secretGroup = 1
+keywords = ["pragma"]
