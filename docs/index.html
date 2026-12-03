@@ -219,7 +219,7 @@ footer a:hover { text-decoration: underline; }
       </div>
       <div class="card">
         <h3>Edits get the real value</h3>
-        <p>Placeholders are swapped back only inside <code>Edit</code>, <code>Write</code> and <code>NotebookEdit</code> arguments, so an edit to a line that held a key still matches the file. <code>Bash</code> never gets the real value.</p>
+        <p>Placeholders are swapped back only inside <code>Edit</code>, <code>Write</code> and <code>NotebookEdit</code> arguments, so an edit to a line that held a key still matches the file. <code>Bash</code> never gets the real value. With <code>restore: same-file</code> a value goes back only into a file that already holds it, so a prompt injection cannot copy it anywhere else.</p>
         <p class="note">Driven live on 2.1.288: a key typed in the prompt, Claude asked to save it, the file on disk holds the real key while every conversation row holds the placeholder.</p>
       </div>
       <div class="card">
@@ -297,7 +297,7 @@ footer a:hover { text-decoration: underline; }
       <h2>For teams</h2>
       <ul>
         <li>Ship it from your managed marketplace and pin a reviewed version.</li>
-        <li>Set <code>pii</code> and <code>off</code> under <code>pluginConfigs</code> in settings.</li>
+        <li>Set <code>pii</code>, <code>off</code> and <code>restore</code> under <code>pluginConfigs</code> in settings.</li>
         <li>Users can disable a plugin they installed themselves. Org-wide enforcement needs managed settings: see the <a href="https://code.claude.com/docs/en/plugins/mods/admin">plugin admin docs</a>.</li>
         <li>Read the five-line threat model and the hook code before rollout: 225 lines, plus the rule file.</li>
       </ul>

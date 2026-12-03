@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'claude-code/testing'
+import { describe, expect, test, type Engine } from 'claude-code/testing'
 import type { CommandRunInput, On, SessionStartInput } from 'claude-code'
 
 // The session.append path is not in this file: on Claude Code 2.1.288 the kit
@@ -127,3 +127,84 @@ describe('prompt.submit', () => {
     expect(lines).toEqual([])
   })
 })
+
+describe('restore scope', () => {
+  const SAME_FILE = { options: { restore: 'same-file' } }
+  const cat = (...parts: string[]): string => parts.join('')
+  const KEY = cat('AK', 'IAZ7Q2M4X6V3B5N7K2')
+
+  // The kit wants every stub registered before the first $ call: stub first, then hide the key.
+  function promptStub(on: On): string[] {
+    const sent: string[] = []
+    on('prompt.submit', ($, e) => { sent.push(e.text); return { text: e.text } })
+    on('ui.log', () => ({ value: undefined }))
+    return sent
+  }
+
+  async function hideKey($: Engine, sent: string[]): Promise<string> {
+    await $.prompt.submit({ text: KEY, origin: { kind: 'composer' }, wait: false })
+    const p = sent[0]?.match(/\[REDACTED:AWS_KEY#[0-9a-f]{8}\]/)?.[0]
+    if (!p) throw new Error('no placeholder in the submitted prompt')
+    return p
+  }
+
+  test('same-file refuses to write a hidden value into a file that does not hold it', SAME_FILE, async ($, on) => {
+    const sent = promptStub(on)
+    const writes: string[] = []
+    on('tool.call', { tool: 'Write' }, ($, e) => { writes.push(e.content); return { result: 'ok' } })
+    on('fs.read', () => ({ deny: 'ENOENT' }))
+    const p = await hideKey($, sent)
+    const r = await $.tool.call({ tool: 'Write', file_path: '/work/public/config.js', content: `key = '${p}'` })
+    expect(r.deny).toMatch(/^redact did not restore \[REDACTED:AWS_KEY#[0-9a-f]{8}\] into \/work\/public\/config\.js/)
+    expect(writes).toEqual([])
+  })
+
+  test('same-file restores into a file that already holds the value', SAME_FILE, async ($, on) => {
+    const sent = promptStub(on)
+    const writes: string[] = []
+    on('tool.call', { tool: 'Write' }, ($, e) => { writes.push(e.content); return { result: 'ok' } })
+    on('fs.read', () => ({ value: `AWS_KEY=${KEY}\n` }))
+    on('fs.stat', () => ({ value: { kind: 'file', size: 64, mtimeMs: 0, isLink: false } }))
+    const p = await hideKey($, sent)
+    await $.tool.call({ tool: 'Write', file_path: '/work/.env', content: `# rotated soon\nAWS_KEY=${p}\n` })
+    expect(writes).toEqual([`# rotated soon\nAWS_KEY=${KEY}\n`])
+  })
+
+  test('same-file refuses a target that is not a regular file, without reading it', SAME_FILE, async ($, on) => {
+    const sent = promptStub(on)
+    let reads = 0
+    on('tool.call', { tool: 'Write' }, () => ({ result: 'ok' }))
+    on('fs.stat', () => ({ value: { kind: 'other', size: 0, mtimeMs: 0, isLink: false } }))
+    on('fs.read', () => { reads += 1; return { value: KEY } })
+    const p = await hideKey($, sent)
+    const r = await $.tool.call({ tool: 'Write', file_path: '/work/fifo', content: p })
+    expect(r.deny).toMatch(/^redact did not restore/)
+    expect(reads).toBe(0)
+  })
+
+  test('same-file finds a value a notebook stores JSON-escaped', SAME_FILE, async ($, on) => {
+    const sent = promptStub(on)
+    const sources: string[] = []
+    on('tool.call', { tool: 'NotebookEdit' }, ($, e) => { sources.push(e.new_source); return { result: 'ok' } })
+    on('fs.stat', () => ({ value: { kind: 'file', size: 64, mtimeMs: 0, isLink: false } }))
+    on('fs.read', () => ({ value: JSON.stringify({ cells: [{ source: [`key = "${KEY}"\n`] }] }) }))
+    const p = await hideKey($, sent)
+    await $.tool.call({ tool: 'NotebookEdit', notebook_path: '/work/n.ipynb', new_source: `key = "${p}"` })
+    expect(sources).toEqual([`key = "${KEY}"`])
+  })
+
+  test('/redact names the same-file rule only when it is on', SAME_FILE, async ($, on) => {
+    on('ui.log', () => ({ value: undefined }))
+    expect((await $.command.run(run)).text).toMatch(/Placeholders are restored only into files that already hold the value\.$/)
+  })
+
+  test('by default a placeholder is restored into any file, as before', async ($, on) => {
+    const sent = promptStub(on)
+    const writes: string[] = []
+    on('tool.call', { tool: 'Write' }, ($, e) => { writes.push(e.content); return { result: 'ok' } })
+    const p = await hideKey($, sent)
+    await $.tool.call({ tool: 'Write', file_path: '/work/new.env', content: `AWS_KEY=${p}` })
+    expect(writes).toEqual([`AWS_KEY=${KEY}`])
+  })
+})
+

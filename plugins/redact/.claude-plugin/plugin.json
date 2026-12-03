@@ -26,6 +26,13 @@
       "title": "Rules off",
       "description": "Comma-separated rule ids to skip, for example generic-secret,email. Ids are listed in RULES.md.",
       "default": ""
+    },
+    "restore": {
+      "type": "string",
+      "title": "Restore placeholders",
+      "description": "anywhere (the default, as before): put a hidden value back into any file Edit, Write or NotebookEdit touches. same-file (recommended): only into a file that already holds it, so a hidden value cannot be copied into another file.",
+      "options": ["anywhere", "same-file"],
+      "default": "anywhere"
     }
   }
 }

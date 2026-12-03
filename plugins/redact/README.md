@@ -7,26 +7,26 @@ Built on Claude Code 2.1.288. Proven on 2.1.288 (stages: validate, load, typeche
 ## What it can reach
 
     ❯ ./register.ts hooks: session.start, prompt.submit, session.append, tool.call{tool=Edit|Write|NotebookEdit}, prompt.section{name=env_info_simple}, command.run{command=redact}
-    ❯ ./register.ts calls: $.command.register, $.state.get, $.state.set, $.ui.log
+    ❯ ./register.ts calls: $.command.register, $.fs.read (via readTarget), $.fs.stat (via readTarget), $.state.get, $.state.set, $.ui.log
     ❯ ./register.ts state writes: redact.counts, redact.restored, redact.salt, redact.vault
     ❯ ./register.ts state reads: redact.counts, redact.restored, redact.salt, redact.vault
 
-Reach L0, draws and remembers.
+Reach L0, draws and remembers. With `restore: same-file` it also reads the target of an `Edit`, `Write` or `NotebookEdit` call that carries a known placeholder, to check the value is already there.
 
 ```
 Threat model for redact (reach L0, draws and remembers)
-1. Reads:    the text of every prompt and every stored row (prompts, tool results, Claude's blocks, attachments, notices) and the arguments of Edit, Write and NotebookEdit calls, in memory; state keys redact.vault, redact.salt, redact.counts, redact.restored; no files, no env vars, no settings
+1. Reads:    the text of every prompt and every stored row (prompts, tool results, Claude's blocks, attachments, notices) and the arguments of Edit, Write and NotebookEdit calls, in memory; state keys redact.vault, redact.salt, redact.counts, redact.restored; with restore: same-file, the target file of an Edit, Write or NotebookEdit call that carries a known placeholder; no other files, no env vars, no settings
 2. Runs:     nothing
 3. Sends:    nothing leaves the machine; no network call, no model call
 4. Persists: placeholder-to-value pairs, the salt and counters in $.state for this session only (reset by /clear, /resume, /branch; gone at exit); nothing in $.store, no files
-5. Hostile input: a crafted row can only change what gets redacted; the rule set is fixed in source and nothing reaches a process, a file, the network or the model. A crafted placeholder in a tool argument restores only a value this session hid itself; an unknown one passes through unchanged. A row that makes the scanner throw is withheld from the model, never stored raw
+5. Hostile input: a crafted row can only change what gets redacted; the rule set is fixed in source and nothing reaches a process, a file, the network or the model. A crafted placeholder in a tool argument restores only a value this session hid itself, and under restore: same-file only into a regular file of at most 4 MiB that already holds that value, so an injected prompt cannot have a hidden value written somewhere new; an unknown one passes through unchanged. A row that makes the scanner throw is withheld from the model, never stored raw
 ```
 
 ## How it works
 
 1. `prompt.submit`: the typed prompt is scanned and each hit becomes `[REDACTED:LABEL#hash]` before the engine queues it.
 2. `session.append`: every row the conversation stores is scanned the same way: tool results (file reads, shell output, MCP results), Claude's own blocks, attachments such as nested memory, notices. The rewritten row is what the model reads and what the session file keeps.
-3. `tool.call` on `Edit`, `Write` and `NotebookEdit`: placeholders in the arguments are swapped back for the real value, so an edit to a line that held a key still matches the file. `Bash` never gets the real value.
+3. `tool.call` on `Edit`, `Write` and `NotebookEdit`: placeholders in the arguments are swapped back for the real value, so an edit to a line that held a key still matches the file. With `restore: same-file` only into a file that already holds the value; the call is refused otherwise. `Bash` never gets the real value.
 4. `prompt.section`: one paragraph is appended to the environment section telling Claude the placeholders are opaque.
 5. `/redact`: the session total by label and how many placeholders were restored.
 
@@ -70,12 +70,14 @@ Stored under `pluginConfigs` in settings; a change reloads the mod.
 - `pii` (boolean, default `false`): also hide email, phone, payment cards, US SSN, Aadhaar, PAN, IBAN, Belgian national numbers and Dutch BSNs. Secrets are always hidden.
 - `quiet` (boolean, default `false`): no `redact: hid ...` line in the transcript. `/redact` still reports totals.
 - `off` (string, default empty): comma-separated rule ids to skip, for example `generic-secret,email`. Ids are in `RULES.md`.
+- `restore` (`anywhere` or `same-file`, default `anywhere`): where a placeholder in `Edit`, `Write` or `NotebookEdit` arguments may turn back into its value. `anywhere` restores into any file, as before. `same-file`, recommended, restores only into a file that already holds the value, so an edit in place works and a hidden value cannot be copied into a new file; the call is refused otherwise.
 
 ## Limitations
 
 - **Three host bookkeeping records are stored as made and can hold a raw value.** The engine lets a mod rewrite the conversation rows the model reads, not the records around them. (a) The `toolUseResult` record of a `Write`, `Edit` or `NotebookEdit` call keeps the file content as written, so a value restored into a file lands there in clear. (b) A slash command's `args` stamp keeps the typed arguments. (c) In headless `claude -p` only, the `queue-operation` record keeps the typed prompt, because it is written before `prompt.submit` runs; an interactive session writes no such record. None of the three is sent to the model.
 - **`tool_use` blocks are not rewritable.** The engine puts the model's own tool call blocks back as made; a mod may rewrite text blocks and tool results only. The model only ever sees placeholders, so a raw value in a tool call means it came from text the rules missed.
 - **A secret the rules do not know stays visible.** Generic `key=value` detection needs the value to look like a secret (length and entropy): `password=hunter2` is caught, `token=abc` is not.
+- **`restore: same-file` checks for the value, not its origin.** A short value that happens to occur in the target file (in a README, say) may be restored there. A target over 4 MiB, or one that is not a regular file, is always refused.
 - **A secret split across two rows, or shown partially** (the last four characters), is not caught.
 - **Images are not scanned.** A screenshot of a key goes through.
 - **Claude cannot search for a secret by value.** `Grep` for a placeholder finds nothing. Search by the line around it.
