@@ -12,7 +12,7 @@
     "pii": {
       "type": "boolean",
       "title": "Redact PII",
-      "description": "Also hide email addresses, phone numbers, payment cards, SSNs, Aadhaar, PAN and IBAN. Secrets are always hidden.",
+      "description": "Also hide email addresses, phone numbers, payment cards, SSNs, Aadhaar, PAN, IBAN, Belgian national numbers and Dutch BSNs. Secrets are always hidden.",
       "default": false
     },
     "quiet": {

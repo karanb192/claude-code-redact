@@ -40,7 +40,7 @@ To try it for one session without installing: `claude --plugin-dir ./plugins/red
 - **Reach L0.** It runs no process, reads no file, env var or setting, and writes no file. The validator lines in [What it reaches](#what-it-reaches) list every hook, call and state key.
 - **No network.** Nothing leaves the machine. It starts no daemon and calls no scanner binary.
 - **No model call.** Detection never asks a model. A redactor that sent your text to a model to find secrets would defeat its own purpose.
-- **Deterministic rules.** 24 secret rules and 7 opt-in PII rules: regex plus checksums (Luhn, Verhoeff, IBAN mod-97, JWT header decode). The same input gives the same output. Every quantifier is bounded.
+- **Deterministic rules.** 25 secret rules and 9 opt-in PII rules: regex plus checksums (Luhn, Verhoeff, IBAN and Belgian national number mod-97, the Dutch BSN eleven test, JWT header decode). The same input gives the same output. Every quantifier is bounded.
 - **Reversible only inside `Edit`, `Write` and `NotebookEdit`.** Placeholders turn back into real values only in those arguments, so an edit to a line that held a key still matches the file. `Bash` never gets the real value, so the model cannot echo a placeholder into a network command and send the secret out.
 - **Fail closed.** A row that makes the scanner throw is replaced with `[redact withheld this content: the redactor failed while scanning it]`. It is never stored raw.
 - **The transcript file too.** It rewrites at `session.append`, the one event that sees every row before it is stored and sent: prompts, tool results, Claude's own blocks, attachments, notices. The model and the session file get the same rewritten row.
@@ -95,9 +95,9 @@ The same secret gets the same placeholder across rows, edits and compaction summ
 
 ## What it catches
 
-Secrets, always on: AWS access keys and secret keys, GitHub, GitLab, Slack tokens and webhooks, Stripe live keys, SendGrid, Twilio, Google API keys and OAuth secrets, Anthropic, OpenAI, Hugging Face, npm and PyPI tokens, Azure storage keys, JWTs, PEM private keys (complete or truncated), database URLs with a password, `Authorization` header values, generic `password=` / `api_key=` style assignments, and any of the prefix-shaped tokens above wrapped in base64.
+Secrets, always on: AWS access keys and secret keys, GitHub, GitLab, Slack tokens and webhooks, Stripe live keys, SendGrid, Twilio, Google API keys and OAuth secrets, Anthropic, OpenAI, Hugging Face, npm and PyPI tokens, Azure storage keys, JWTs, PEM private keys (complete or truncated), database and mail, file transfer and directory URLs with a password, `Authorization` header values, generic `password=` / `api_key=` style assignments, and any of the prefix-shaped tokens above wrapped in base64.
 
-PII, opt-in with `pii: true`: email, payment cards (Luhn), India Aadhaar (Verhoeff), US SSN, IBAN (mod-97), India PAN, phone numbers.
+PII, opt-in with `pii: true`: email, payment cards (Luhn), India Aadhaar (Verhoeff), US SSN, IBAN (mod-97), India PAN, Belgian national number (mod-97), Dutch BSN (eleven test, only after its name), phone numbers.
 
 Every rule, with its id, a fake example and its source: [`RULES.md`](plugins/redact/RULES.md).
 
@@ -108,6 +108,8 @@ A redactor that fires on normal work gets uninstalled in a week, so the number t
 | Files scanned | Secret-rule hits | Real test keys and vectors | Fake fixtures | False positives |
 |---|---|---|---|---|
 | 42,836 | 68 | 60 | 8 | 0 |
+
+Rerun on Claude Code 2.1.332 with the 34 built-in rules of this version (`url-credentials`, `be-rrn` and `nl-bsn` added): the same counts, so the new rules add no hit on this corpus.
 
 Every hit was opened at its line and labelled by hand; the labels live in `tools/fp-corpus-labels.json`, so a rerun that produces a new hit shows it as unreviewed instead of counting it. Rerun it yourself:
 
@@ -121,7 +123,7 @@ The full per-hit list is in [`tools/fp-corpus-results.md`](tools/fp-corpus-resul
 
 Stored under `pluginConfigs` in settings. A change reloads the mod.
 
-- `pii` (boolean, default `false`): also hide email, phone, payment cards, US SSN, Aadhaar, PAN and IBAN. Secrets are always hidden.
+- `pii` (boolean, default `false`): also hide email, phone, payment cards, US SSN, Aadhaar, PAN, IBAN, Belgian national numbers and Dutch BSNs. Secrets are always hidden.
 - `quiet` (boolean, default `false`): no `redact: hid ...` line in the transcript. `/redact` still reports totals.
 - `off` (string, default empty): comma-separated rule ids to skip, for example `generic-secret,email`. Ids are in [`RULES.md`](plugins/redact/RULES.md).
 

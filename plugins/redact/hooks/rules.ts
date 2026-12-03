@@ -236,6 +236,32 @@ function ssnPlausible(v: string): boolean {
   return !['078-05-1120', '219-09-9999', '123-45-6789'].includes(v)
 }
 
+// Belgian national register number: YYMMDD, a serial of 001 to 998, and 97 minus the first nine digits
+// mod 97 (with a 2 in front for people born from 2000). A BIS number adds 20 or 40 to the month.
+function beNationalNumberValid(v: string): boolean {
+  const d = digitsOf(v)
+  if (d.length !== 11) return false
+  const month = Number(d.slice(2, 4))
+  const day = Number(d.slice(4, 6))
+  const serial = Number(d.slice(6, 9))
+  if (month > 52 || month % 20 > 12 || day > 31 || serial === 0 || serial > 998) return false
+  const base = Number(d.slice(0, 9))
+  const check = Number(d.slice(9))
+  return 97 - (base % 97) === check || 97 - ((2_000_000_000 + base) % 97) === check
+}
+
+// published test numbers, not people
+const PUBLISHED_BSN = new Set(['111222333', '123456782'])
+
+// Dutch BSN: nine digits passing the eleven test (9, 8, ..., 2 times the first eight digits, minus the last)
+function bsnValid(v: string): boolean {
+  const d = digitsOf(v)
+  if (d.length !== 9 || /^(\d)\1+$/.test(d) || PUBLISHED_BSN.has(d)) return false
+  let sum = -Number(d[8])
+  for (let i = 0; i < 8; i++) sum += (9 - i) * Number(d[i])
+  return sum % 11 === 0
+}
+
 export const RULES: readonly Rule[] = [
   {
     id: 'aws-access-key',
@@ -409,6 +435,16 @@ export const RULES: readonly Rule[] = [
     source: GITHUB_PATTERNS,
   },
   {
+    id: 'url-credentials',
+    label: 'URL_CREDENTIALS',
+    kind: 'secret',
+    // a password in the userinfo of the mail, file transfer and directory schemes db-connection-url leaves out
+    pattern: /\b(?:smtps?|submissions?|imaps?|pop3s?|ftps?|sftp|ldaps?):\/\/[^\s:@\/'"`<>]{0,128}:[^\s@\/'"`<>]{1,256}@[^\s\/'"`<>?#@(){}\[\],;]{1,256}(?:[\/?#][^\s'"`<>(){}\[\],;]{0,1024})?/gi,
+    verify: dbUrlHasRealPassword,
+    before: notTemplated,
+    source: 'https://www.rfc-editor.org/rfc/rfc3986#section-3.2.1',
+  },
+  {
     id: 'auth-header',
     label: 'AUTH_HEADER',
     kind: 'secret',
@@ -491,6 +527,26 @@ export const RULES: readonly Rule[] = [
     source: 'https://en.wikipedia.org/wiki/Permanent_account_number',
   },
   {
+    id: 'be-rrn',
+    label: 'BE_RRN',
+    kind: 'pii',
+    // plain or grouped as YY.MM.DD-SSS.CC; date, serial and the mod-97 check digits are verified
+    pattern: /(?:^|[^\w.+\/-])(\d{2}([. ]?)\d{2}\2\d{2}[-. ]?\d{3}[-. ]?\d{2})(?![\w-]|[. ]\d)/gm,
+    group: 1,
+    verify: beNationalNumberValid,
+    source: 'https://nl.wikipedia.org/wiki/Rijksregisternummer',
+  },
+  {
+    id: 'nl-bsn',
+    label: 'NL_BSN',
+    kind: 'pii',
+    // a nine-digit number passes the eleven test one time in eleven, so a BSN needs its name in front
+    pattern: /\b(?:bsn|burgerservicenummer|sofi-?nummer)\b[^\d\n]{0,24}(\d{4}[. ]?\d{2}[. ]?\d{3})(?![\w-]|[. ]\d)/gi,
+    group: 1,
+    verify: bsnValid,
+    source: 'https://nl.wikipedia.org/wiki/Burgerservicenummer',
+  },
+  {
     id: 'phone',
     label: 'PHONE',
     kind: 'pii',
@@ -526,7 +582,7 @@ type Ranked = Hit & { order: number }
 const WRAPPABLE = new Set([
   'aws-access-key', 'github-token', 'gitlab-pat', 'slack-token', 'slack-webhook', 'stripe-live-key', 'sendgrid-key',
   'twilio-key', 'google-api-key', 'google-oauth-secret', 'anthropic-key', 'openai-key', 'huggingface-token',
-  'npm-token', 'pypi-token', 'private-key', 'private-key-truncated', 'db-connection-url', 'jwt',
+  'npm-token', 'pypi-token', 'private-key', 'private-key-truncated', 'db-connection-url', 'url-credentials', 'jwt',
 ])
 const B64_MIN = 24
 const B64_MAX = 8192

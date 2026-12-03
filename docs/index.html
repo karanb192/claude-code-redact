@@ -233,10 +233,10 @@ footer a:hover { text-decoration: underline; }
 <section id="catches">
   <div class="wrap">
     <h2>What it catches</h2>
-    <p class="muted">31 rules. Each one has a fake example and a public source in <a href="https://github.com/karanb192/claude-code-redact/blob/main/plugins/redact/RULES.md">RULES.md</a>. Any rule can be switched off by id.</p>
+    <p class="muted">34 rules. Each one has a fake example and a public source in <a href="https://github.com/karanb192/claude-code-redact/blob/main/plugins/redact/RULES.md">RULES.md</a>. Any rule can be switched off by id.</p>
     <div class="catch">
       <div class="group secrets">
-        <h3>Secrets <span class="tag">always on, 24 rules</span></h3>
+        <h3>Secrets <span class="tag">always on, 25 rules</span></h3>
         <ul>
           <li>AWS access key ids and secret access keys</li>
           <li>GitHub, GitLab, npm, PyPI and Hugging Face tokens</li>
@@ -248,13 +248,14 @@ footer a:hover { text-decoration: underline; }
           <li>JWTs (header must decode to JSON with <code>alg</code>)</li>
           <li>PEM private key blocks, complete or truncated</li>
           <li>Database URLs that carry a password</li>
+          <li>Mail, file transfer and directory URLs that carry a password</li>
           <li><code>Authorization</code> header values</li>
           <li>Generic <code>password=</code>, <code>api_key=</code> style values with enough entropy</li>
         <li>Any prefix-shaped token above wrapped in base64</li>
         </ul>
       </div>
       <div class="group pii">
-        <h3>PII <span class="tag">opt-in, 7 rules</span></h3>
+        <h3>PII <span class="tag">opt-in, 9 rules</span></h3>
         <ul>
           <li>Email addresses</li>
           <li>Payment cards (Luhn check)</li>
@@ -263,6 +264,8 @@ footer a:hover { text-decoration: underline; }
           <li>IBAN (mod-97 check)</li>
           <li>India Aadhaar (Verhoeff check)</li>
           <li>India PAN</li>
+          <li>Belgian national register number (mod-97 check)</li>
+          <li>Dutch BSN after its name (eleven test)</li>
         </ul>
         <p class="small muted" style="margin:12px 0 0">Set <code>pii</code> to <code>true</code> to turn these on.</p>
       </div>

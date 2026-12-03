@@ -14,6 +14,8 @@
 
 ### Built-in rules
 - Partly overlapping hits merge into one. Rejected: skipping the later hit, as before, because its tail past the earlier hit stayed visible.
+- `url-credentials` covers mail, file transfer and directory URLs that carry a password, with the plausibility check of `db-connection-url`. Rejected: extending `db-connection-url`, whose label `DB_URL` would then name an SMTP URL; any scheme, because `https://user:pass@` is common in docs (the gitleaks rule `credential-url` covers it for those who opt in).
+- `be-rrn` needs no context: its date fields and mod-97 check digits pass about one random eleven-digit number in several thousand, and exports carry it without a label. `nl-bsn` needs its name in front: one random nine-digit number in eleven passes the eleven test.
 
 ## Verified since
 - The `$.ui.log` line draws in the terminal transcript as `redact: hid 1 AWS_KEY in your prompt`; the engine prefixes the plugin name, so the mod's own text carries none.

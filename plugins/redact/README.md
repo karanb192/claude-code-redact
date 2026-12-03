@@ -32,7 +32,7 @@ Threat model for redact (reach L0, draws and remembers)
 
 The hash is FNV-1a over a per-session salt plus the value, so the same secret gets the same placeholder across rows, edits and compaction summaries, and a placeholder from another session means nothing here.
 
-Detection is deterministic: 24 secret rules and 7 PII rules, regex plus checksums (Luhn, Verhoeff, IBAN mod-97, JWT header decode), no model call. The list with sources is in `RULES.md`.
+Detection is deterministic: 25 secret rules and 9 PII rules, regex plus checksums (Luhn, Verhoeff, IBAN and Belgian national number mod-97, the Dutch BSN eleven test, JWT header decode), no model call. The list with sources is in `RULES.md`.
 
 ## False positives on ordinary code
 
@@ -41,6 +41,8 @@ A redactor that fires on normal work gets uninstalled in a week, so the number t
 | Files scanned | Secret-rule hits | Real test keys and vectors | Fake fixtures | False positives |
 |---|---|---|---|---|
 | 42,836 | 68 | 60 | 8 | 0 |
+
+Rerun on Claude Code 2.1.332 with the 34 built-in rules of this version (`url-credentials`, `be-rrn` and `nl-bsn` added): the same counts, so the new rules add no hit on this corpus.
 
 Every hit was opened at its line and labelled by hand; the labels live in `tools/fp-corpus-labels.json`, so a rerun that produces a new hit shows it as unreviewed instead of counting it. Rerun it yourself:
 
@@ -65,7 +67,7 @@ then `/reload-plugins` in an open session. Installed copies are cached by versio
 
 Stored under `pluginConfigs` in settings; a change reloads the mod.
 
-- `pii` (boolean, default `false`): also hide email, phone, payment cards, US SSN, Aadhaar, PAN and IBAN. Secrets are always hidden.
+- `pii` (boolean, default `false`): also hide email, phone, payment cards, US SSN, Aadhaar, PAN, IBAN, Belgian national numbers and Dutch BSNs. Secrets are always hidden.
 - `quiet` (boolean, default `false`): no `redact: hid ...` line in the transcript. `/redact` still reports totals.
 - `off` (string, default empty): comma-separated rule ids to skip, for example `generic-secret,email`. Ids are in `RULES.md`.
 
